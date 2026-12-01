@@ -25,6 +25,7 @@ import type {
   EnderecoDeContato,
   ExclusaoDaOportunidade,
   ExclusaoDoContrato,
+  ExclusaoDoParceiro,
   FusaoFeita,
   EntidadeDeContato,
   EmpresaEncontrada,
@@ -822,6 +823,9 @@ export const api = {
     pedir<ParceiroDetalhe>("/api/parceiros", { method: "POST", body: JSON.stringify(dados) }),
   editarParceiro: (id: number, dados: Partial<CadastroDoParceiro>) =>
     pedir<ParceiroDetalhe>(`/api/parceiros/${id}`, { method: "PATCH", body: JSON.stringify(dados) }),
+  exclusaoDoParceiro: (id: number) => pedir<ExclusaoDoParceiro>(`/api/parceiros/${id}/exclusao`),
+  excluirParceiro: (id: number, motivo: string) =>
+    pedir<unknown>(`/api/parceiros/${id}/excluir`, { method: "POST", body: JSON.stringify({ motivo }) }),
   registrarFollowUp: (id: number, dados: { feito_em: string; resultado: string; nota?: string | null;
     proximo_follow_up?: string | null; proximo_follow_up_em?: string | null }) =>
     pedir<ParceiroDetalhe>(`/api/parceiros/${id}/follow-ups`, { method: "POST", body: JSON.stringify(dados) }),

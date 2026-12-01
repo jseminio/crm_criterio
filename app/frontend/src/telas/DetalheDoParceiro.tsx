@@ -6,6 +6,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { api, ErroDaApi } from "../api/cliente";
 import type { CadastroDoParceiro, IndicacaoDoParceiro, OportunidadeParaIndicar, ParceiroDetalhe } from "../api/tipos";
 import { CampoDeData } from "../componentes/CampoDeData";
+import { ExclusaoDeParceiro } from "../componentes/ExclusaoDeParceiro";
 import { Etiqueta } from "../componentes/Etiqueta";
 import { BotaoInfoDosNiveis, InfoDosNiveis } from "../componentes/InfoDosNiveis";
 import { PainelLateral } from "../componentes/PainelLateral";
@@ -43,10 +44,11 @@ function cadastroDe(p: ParceiroDetalhe): CadastroDoParceiro {
     proximo_follow_up_em };
 }
 
-export function DetalheDoParceiro({ id, aoFechar, aoSalvar }: {
+export function DetalheDoParceiro({ id, aoFechar, aoSalvar, aoExcluir }: {
   id: number | null;
   aoFechar: () => void;
   aoSalvar: (id: number) => void;
+  aoExcluir?: () => void;
 }) {
   const { dados, carregando, erro, recarregar } = usarDados<ParceiroDetalhe | null>(
     () => (id === null ? Promise.resolve(null) : api.parceiro(id)), [id],
@@ -60,16 +62,19 @@ export function DetalheDoParceiro({ id, aoFechar, aoSalvar }: {
   return <Formulario key={dados?.id ?? "novo"} parceiro={dados} aoFechar={aoFechar} aoSalvar={(p) => {
     recarregar();
     aoSalvar(p.id);
-  }} />;
+  }} aoExcluir={aoExcluir ?? aoFechar} />;
 }
 
-function Formulario({ parceiro, aoFechar, aoSalvar }: {
+function Formulario({ parceiro, aoFechar, aoSalvar, aoExcluir }: {
   parceiro: ParceiroDetalhe | null;
   aoFechar: () => void;
   aoSalvar: (p: ParceiroDetalhe) => void;
+  aoExcluir: () => void;
 }) {
   const { pode } = usarAcesso();
   const editavel = pode("parceiros.editar");
+  const podeExcluir = pode("parceiros.excluir");
+  const [excluindo, definirExcluindo] = useState(false);
   const [campos, definirCampos] = useState<CadastroDoParceiro>(parceiro ? cadastroDe(parceiro) : novoComFollowUp());
   const [dataTocada, definirDataTocada] = useState(false);
   const [infoDosNiveis, definirInfoDosNiveis] = useState(false);
@@ -134,15 +139,27 @@ function Formulario({ parceiro, aoFechar, aoSalvar }: {
       titulo={atual ? atual.nome : "Novo parceiro"}
       subtitulo={atual ? `${atual.etapa} · ${atual.nivel} · ${atual.acordo}` : "Quem indica clientes à Critério"}
       aoFechar={aoFechar}
-      rodape={editavel ? (
+      rodape={editavel || (atual && podeExcluir) ? (
         <>
+          {atual && podeExcluir && (
+            <button type="button" className="botao botao-texto-perigo" style={{ marginLeft: 0, marginRight: "auto" }}
+              onClick={() => definirExcluindo(true)}>
+              Excluir parceiro
+            </button>
+          )}
           <button type="button" className="botao botao-secundario" onClick={aoFechar}>Fechar</button>
-          <button type="button" className="botao botao-primario" onClick={salvar} disabled={salvando || campos.nome.trim() === ""}>
-            {salvando ? "Salvando…" : atual ? "Salvar" : "Cadastrar parceiro"}
-          </button>
+          {editavel && (
+            <button type="button" className="botao botao-primario" onClick={salvar} disabled={salvando || campos.nome.trim() === ""}>
+              {salvando ? "Salvando…" : atual ? "Salvar" : "Cadastrar parceiro"}
+            </button>
+          )}
         </>
       ) : undefined}
     >
+      {excluindo && atual && (
+        <ExclusaoDeParceiro parceiro={atual} aoFechar={() => definirExcluindo(false)}
+          aoExcluir={() => { definirExcluindo(false); aoExcluir(); }} />
+      )}
       {falha && <div className="estado estado-erro" role="alert"><p className="estado-texto">{falha}</p></div>}
 
       <div className="formulario">

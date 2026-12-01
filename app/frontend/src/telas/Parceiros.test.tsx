@@ -15,6 +15,7 @@ vi.mock("../api/cliente", async () => {
       parceiros: vi.fn(), indicadoresDosParceiros: vi.fn(), composicaoDosParceiros: vi.fn(), parceiro: vi.fn(),
       moverParceiro: vi.fn(), criarParceiro: vi.fn(), editarParceiro: vi.fn(), feesDosParceiros: vi.fn().mockResolvedValue([]),
       conferenciaDosParceiros: vi.fn().mockResolvedValue([]),
+      exclusaoDoParceiro: vi.fn(), excluirParceiro: vi.fn(),
       enderecoDaExportacaoDosParceiros: real.api.enderecoDaExportacaoDosParceiros,
     },
   };
@@ -133,5 +134,45 @@ describe("Parceiros", () => {
     expect(screen.getByDisplayValue("Pedir indicação")).toBeTruthy();
     expect(screen.getByText(/FUP atrasado/)).toBeTruthy();
     expect(screen.getByText("Indicou a Tupi")).toBeTruthy();
+  });
+
+  const SIMPLES: ParceiroDetalhe = {
+    id: 3, nome: "Ficus", tipo_pessoa: "PJ", documento: null, tipo: null, nivel: "Indicador", etapa: "Mapeado",
+    etapa_manual: "Mapeado", acordo: "Sem acordo", contrato_assinado_em: null, regra_combinada: null, combinado_por: null,
+    combinado_em: null, socio_responsavel: null, perfil_pedido: null, contato: null, observacao: null, textos_do_canal: [],
+    indicacoes: [], fees: [], proximo_follow_up: null, proximo_follow_up_em: null, cadencia_meses: 6, follow_ups: [],
+  };
+
+  it("exclui o parceiro com motivo, dizendo o que sai e o que fica", async () => {
+    m.parceiro.mockResolvedValue(SIMPLES);
+    m.exclusaoDoParceiro.mockResolvedValue({ follow_ups: 2, indicacoes: 1, fees: 0 });
+    m.excluirParceiro.mockResolvedValue(undefined);
+    render(<Parceiros />);
+    fireEvent.click(await screen.findByText("Ficus"));
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir parceiro" }));
+    const janela = await screen.findByRole("dialog", { name: "Excluir parceiro" });
+    expect(await within(janela).findByText("2 follow-ups registrados")).toBeTruthy();
+    expect(within(janela).getByText("1 oportunidade indicada")).toBeTruthy();
+    const botao = within(janela).getByRole("button", { name: "Excluir de vez" }) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    fireEvent.change(within(janela).getByLabelText("Motivo (obrigatório)"), { target: { value: "Não é parceiro" } });
+    expect(botao.disabled).toBe(false);
+    const chamadasAntes = m.parceiros.mock.calls.length;
+    fireEvent.click(botao);
+    await waitFor(() => expect(m.excluirParceiro).toHaveBeenCalledWith(3, "Não é parceiro"));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Excluir parceiro" })).toBeNull());
+    expect(m.parceiros.mock.calls.length).toBeGreaterThan(chamadasAntes);
+  });
+
+  it("parceiro com fee não se exclui", async () => {
+    m.parceiro.mockResolvedValue(SIMPLES);
+    m.exclusaoDoParceiro.mockResolvedValue({ follow_ups: 0, indicacoes: 1, fees: 1 });
+    render(<Parceiros />);
+    fireEvent.click(await screen.findByText("Ficus"));
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir parceiro" }));
+    const janela = await screen.findByRole("dialog", { name: "Excluir parceiro" });
+    expect(await within(janela).findByText(/tem fee registrado e não pode ser excluído/)).toBeTruthy();
+    expect((within(janela).getByRole("button", { name: "Excluir de vez" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(m.excluirParceiro).not.toHaveBeenCalled();
   });
 });

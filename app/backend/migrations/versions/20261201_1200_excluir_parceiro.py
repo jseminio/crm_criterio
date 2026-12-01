@@ -4,7 +4,7 @@ Amostra aprovada por Karine em 01/12/2026: excluir parceiro vale para Administra
 acrescenta "parceiros.excluir" ao perfil Comercial já gravado; o Administrador já tem tudo.
 
 Revisão: a3d5e7f9b1c2
-Revisão anterior: f1c7a3e9b5d2
+Revisão anterior: a3d5f7b9c1e2
 Criada em: 2026-12-01 12:00:00
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'a3d5e7f9b1c2'
-down_revision: str | None = 'f1c7a3e9b5d2'
+down_revision: str | None = 'a3d5f7b9c1e2'
 branch_labels: str | None = None
 depends_on: str | None = None
 

@@ -59,6 +59,22 @@ function Detalhe({ k }: { k: KpiDaLideranca }) {
       </div>
     );
   }
+  if (k.chave === "consultoria") {
+    return (
+      <div style={{ display: "grid", gap: "var(--e1)" }}>
+        <p className="campo-ajuda" style={{ margin: 0 }}>
+          Cliente novo: <strong>{dinheiro(texto(x.novos))}</strong> ({texto(x.novos_qtd)})
+        </p>
+        <p className="campo-ajuda" style={{ margin: 0 }}>
+          Já era cliente: <strong>{dinheiro(texto(x.clientes))}</strong> ({texto(x.clientes_qtd)})
+        </p>
+        <p className="campo-ajuda" style={{ margin: 0 }}>
+          No ano: <strong>{dinheiro(texto(x.ano))}</strong> ({texto(x.ano_qtd)} serviço(s))
+        </p>
+        <p className="campo-ajuda" style={{ margin: 0 }}>Valor total do serviço, sem dividir por 12.</p>
+      </div>
+    );
+  }
   if (k.chave === "integralidade") {
     const cadastros = [["Oportunidade", "oportunidade"], ["Contrato", "contrato"], ["Encerramento", "encerramento"],
       ["Cliente", "cliente"], ["Empresa (CNPJ)", "empresa"], ["Contato", "contato"]] as const;
@@ -100,7 +116,7 @@ function Detalhe({ k }: { k: KpiDaLideranca }) {
 }
 
 const TOM: Record<string, Tom> = {
-  mrr_novo: "verde", ticket: "dourado", upsell: "violeta", churn: "vermelho", churn_novos: "vermelho", cobertura: "azul", integralidade: "marinho",
+  mrr_novo: "verde", consultoria: "rosa", ticket: "dourado", upsell: "violeta", churn: "vermelho", churn_novos: "vermelho", cobertura: "azul", integralidade: "marinho",
 };
 const NO_ANO = new Set(["churn", "churn_novos"]);
 
@@ -302,7 +318,7 @@ export function KpisDaLideranca() {
         </select>
       </div>
       <p className="campo-ajuda" style={{ margin: 0 }}>
-        Só o Administrador vê. Valores em MRR: a parcela × 13 ÷ 12. "Falta" diz o que registrar para o KPI valer.
+        Só o Administrador vê. Valores em MRR: a parcela × 13 ÷ 12 (a consultoria vendida vai pelo valor total do serviço). "Falta" diz o que registrar para o KPI valer.
       </p>
       {carregando && !dados && <Carregando rotulo="Calculando os KPIs" />}
       {erro && <Erro mensagem={erro} aoTentarDeNovo={recarregar} />}

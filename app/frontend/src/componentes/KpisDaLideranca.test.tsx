@@ -22,6 +22,13 @@ const KPIS: Kpis = {
   kpis: [
     kpi("mrr_novo", "MRR novo no mês", { valor: "12172.29", unidade: "R$", resumo: "1 contrato(s) recorrente(s)",
       itens: [{ grupo: "Mainô", detalhe: "BPO Contábil", valor: "12172.29", entra: true }] }),
+    kpi("consultoria", "Consultoria vendida no mês", { valor: "27500.00", unidade: "R$",
+      resumo: "2 serviço(s) pontual(is) aceito(s) no mês · 2 grupo(s)",
+      extras: { novos: "3500.00", novos_qtd: 1, clientes: "24000.00", clientes_qtd: 1, ano: "37500.00", ano_qtd: 3 },
+      itens: [
+        { grupo: "Antigo", detalhe: "Consultoria · aceite em 08/10", valor: "24000.00", entra: true, secao: "Já era cliente" },
+        { grupo: "Estreante", detalhe: "Legalização Empresarial · aceite em 12/10", valor: "3500.00", entra: true, secao: "Cliente novo" },
+      ] }),
     kpi("ticket", "Ticket médio mensal", { valor: "12172.29", unidade: "R$",
       extras: { mes_por_grupo: "12172.29", mes_por_cnpj: "12172.29", mes_grupos: 1, mes_cnpjs: 1,
         ano_por_grupo: "5872.66", ano_mediana_por_grupo: "3141.67", ano_por_cnpj: "5220.14", ano_mediana_por_cnpj: "3629.17" } }),
@@ -75,6 +82,16 @@ describe("KPIs da liderança (09/10/2026)", () => {
     expect(screen.getByText(/Falta: Os clientes perdidos em 2025/)).toBeInTheDocument();
     expect(screen.getByText(/Não recorrente:/)).toBeInTheDocument();
     expect(screen.getByText(/No ano: por grupo/)).toBeInTheDocument();
+  });
+
+  it("a consultoria vendida no mês mostra o total, cliente novo × já era cliente e o ano (02/12/2026)", async () => {
+    render(<KpisDaLideranca />);
+    expect(await screen.findByText("Consultoria vendida no mês")).toBeInTheDocument();
+    expect(screen.getAllByText("R$ 27.500,00").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Cliente novo:/)).toHaveTextContent("Cliente novo: R$ 3.500,00 (1)");
+    expect(screen.getByText(/Já era cliente:/)).toHaveTextContent("Já era cliente: R$ 24.000,00 (1)");
+    expect(screen.getByText((_, el) => el?.tagName === "P" && /^No ano: R\$/.test(el.textContent?.replace(/\s+/g, " ") ?? "")))
+      .toHaveTextContent("No ano: R$ 37.500,00 (3 serviço(s))");
   });
 
   it("o churn mostra, no mesmo card, grupos e faturamento, da base e de quem entrou no ano (13/10/2026)", async () => {

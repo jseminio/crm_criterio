@@ -2556,6 +2556,24 @@ evento de encerramento.
   Comercial (migração `f1c7a3e9b5d2` acrescenta ao perfil Comercial já gravado). Regra em
   `crm.db.excluir_contrato`.
 
+## Excluir parceiro (01/12/2026)
+
+No painel do parceiro (Funil de Parceiros), o botão **Excluir parceiro**, à esquerda no rodapé, abre uma
+janela que diz o que sai junto e o que fica e pede o **motivo** antes de liberar "Excluir de vez"
+(amostra aprovada por Karine).
+
+- Sai junto: os follow-ups registrados com o parceiro.
+- Fica: as oportunidades que ele indicou, sem o parceiro ligado (como no "Desligar" da indicação: sai
+  também a validação ou a recusa da indicação); o texto de `canal` continua como estava.
+- Parceiro com **fee** (em qualquer situação) **não se exclui** (decisão de Karine): o fee é registro
+  financeiro e guarda o vínculo. A janela avisa e não libera o botão; a API responde 409.
+- O motivo vai para o Histórico de alterações (`acao` "excluiu", `tabela` "parceiro"). Não se desfaz
+  pela tela.
+- Rotas: `GET /api/parceiros/{id}/exclusao` (o que sai) e `POST /api/parceiros/{id}/excluir`
+  (`{"motivo": "..."}`), com a permissão `parceiros.excluir`, que nasce no Administrador e no
+  Comercial (migração `a3d5e7f9b1c2` acrescenta ao perfil Comercial já gravado). Regra em
+  `crm.db.excluir_parceiro`.
+
 ## Endereço da empresa
 
 A tabela `empresa` ganhou, em 25/09/2026, `logradouro`, `numero`, `complemento`,

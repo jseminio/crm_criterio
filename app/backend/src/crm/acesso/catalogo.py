@@ -50,6 +50,7 @@ MENUS: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
     ("parceiros", "Funil de Parceiros", (
         ("ver", "ver"), ("editar", "cadastrar, editar e ligar indicações"),
         ("aprovar_fee", "aprovar e marcar pago o fee (sócio da conta)"), ("exportar", "exportar para Excel"),
+        ("excluir", "excluir parceiro"),
     )),
     ("conferencia", "Conferência", (("ver", "ver"),)),
     ("configuracoes", "Configurações", (
@@ -66,10 +67,11 @@ def permissoes_do_comercial() -> list[str]:
     """O perfil inicial da Karine (decisão de Eduardo, 02/10/2026): o comercial inteiro, sem converter
     em contrato, sem Carteira e sem Configurações; contratos e grupos só para ver. O menu Questionários
     entrou em 02/10/2026, também para ver. Excluir oportunidade (04/10/2026) começa só no Administrador;
-    excluir contrato (30/10/2026, decisão de Karine) já nasce aqui."""
+    excluir contrato (30/10/2026, decisão de Karine) já nasce aqui, e excluir parceiro (01/12/2026, decisão de
+    Karine) também."""
     return sorted(
         {"agenda.ver", "questionarios.ver", "contatos.ver", "contatos.editar", "contatos.excluir", "grupos.ver", "contratos.ver",
-         "contratos.excluir", "abordagens.ver", "abordagens.editar", "sdr.ver", "sdr.editar", "conferencia.ver"}
+         "contratos.excluir", "parceiros.excluir", "abordagens.ver", "abordagens.editar", "sdr.ver", "sdr.editar", "conferencia.ver"}
         | {f"funil.{f}" for m, _, fs in MENUS if m == "funil" for f, _ in fs if f not in ("converter", "excluir")}
     )
 
@@ -238,6 +240,8 @@ ROTAS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("POST|PATCH", r"/api/sdr/base/(carga-inicial|fichas(/\d+(/(revisao|arquivar|reabrir))?)?)", ("sdr.base",)),
     # parceiros (19/10/2026): menu próprio; o fee é do sócio da conta
     ("GET", r"/api/parceiros/exportar", ("parceiros.exportar",)),
+    ("GET", r"/api/parceiros/\d+/exclusao", ("parceiros.excluir",)),
+    ("POST", r"/api/parceiros/\d+/excluir", ("parceiros.excluir",)),
     ("GET", r"/api/parceiros/nomes", ("parceiros.ver", "funil.ver", "funil.editar")),
     ("GET", r"/api/parceiros(/indicadores(/composicao)?|/conferencia|/fees|/oportunidades|/relatorios|/\d+(/relatorio|/alertas)?)?", ("parceiros.ver",)),
     ("POST", r"/api/parceiros/fees/\d+/(aprovar|recusar|pago)", ("parceiros.aprovar_fee",)),

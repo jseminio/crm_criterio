@@ -92,6 +92,13 @@ export interface ExclusaoDaOportunidade {
 }
 
 /** O que a exclusão do contrato leva junto (30/10/2026). Anexos e envelopes ficam, sem apontar para ele. */
+/** O que a exclusão do parceiro leva junto (01/12/2026). Indicações ficam, sem apontar para ele; com fee, não exclui. */
+export interface ExclusaoDoParceiro {
+  follow_ups: number;
+  indicacoes: number;
+  fees: number;
+}
+
 export interface ExclusaoDoContrato {
   eventos: number;
   pedidos_de_aprovacao: number;

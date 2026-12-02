@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from crm.api.acesso import quem_fez
 from crm.db.base import agora
+from crm.db import excluir_parceiro as regras_da_exclusao
 from crm.db.modelos import Contrato, Empresa, FeeDeParceiro, FollowUpDeParceiro, GrupoEconomico, Oportunidade, Parceiro, Recebimento
 from crm.domain import parceiros as regras
 from crm.domain.servicos import linha_do_servico
@@ -249,6 +250,18 @@ class Pagamento(BaseModel):
 
 class ResultadoDoCalculo(BaseModel):
     novos: int
+
+
+class ExclusaoDoParceiro(BaseModel):
+    """O que sai e o que fica se o parceiro for excluído (01/12/2026). Com fee, a exclusão é recusada."""
+
+    follow_ups: int
+    indicacoes: int
+    fees: int
+
+
+class PedidoDeExclusaoDoParceiro(BaseModel):
+    motivo: str = Field(min_length=1, max_length=1000)
 
 
 class ParceiroNome(BaseModel):
@@ -783,6 +796,22 @@ def roteador_de_parceiros(obter_sessao: Callable[[], Iterator[Session]]) -> APIR
             setattr(p, campo, valor)
         sessao.flush()
         return _detalhe(sessao, p, _hoje())
+
+    @r.get("/api/parceiros/{parceiro_id}/exclusao", response_model=ExclusaoDoParceiro)
+    def ver_exclusao(parceiro_id: int, sessao: Session = Sessao) -> ExclusaoDoParceiro:
+        """O que a exclusão leva junto, para a tela confirmar antes (01/12/2026)."""
+        p = _parceiro_ou_404(sessao, parceiro_id)
+        return ExclusaoDoParceiro(**vars(regras_da_exclusao.o_que_sai(sessao, p)))
+
+    @r.post("/api/parceiros/{parceiro_id}/excluir", status_code=204)
+    def excluir(parceiro_id: int, corpo: PedidoDeExclusaoDoParceiro, sessao: Session = Sessao) -> None:
+        """Apaga o parceiro com o motivo (`crm.db.excluir_parceiro`). Irreversível: a tela mostra o que sai e
+        pede o motivo antes. Parceiro com fee não se exclui (409)."""
+        p = _parceiro_ou_404(sessao, parceiro_id)
+        try:
+            regras_da_exclusao.excluir(sessao, p, corpo.motivo)
+        except regras_da_exclusao.ExclusaoRecusada as recusa:
+            raise HTTPException(409, str(recusa)) from recusa
 
     @r.post("/api/parceiros/{parceiro_id}/follow-ups", response_model=ParceiroDetalhe, status_code=201)
     def registrar_follow_up(parceiro_id: int, corpo: FollowUpEntrada, sessao: Session = Sessao) -> ParceiroDetalhe:

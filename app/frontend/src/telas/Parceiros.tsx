@@ -368,6 +368,10 @@ export function Parceiros() {
 
       {aberto !== null && (
         <DetalheDoParceiro id={aberto === "novo" ? null : aberto} aoFechar={() => definirAberto(null)}
+          aoExcluir={() => {
+            definirAberto(null);
+            recarregar();
+          }}
           aoSalvar={(id) => {
             recarregar();
             if (aberto === "novo" && id) definirAberto(id);

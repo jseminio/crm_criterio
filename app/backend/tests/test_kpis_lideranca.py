@@ -111,6 +111,49 @@ def test_upsell_recorrente_e_nao_recorrente_sobre_o_mrr_anterior(cliente):
     assert D(u["valor"]) == D("136.4") and u["falta"] == []
 
 
+def test_consultoria_vendida_soma_todo_pontual_aceito_no_mes_de_cliente_novo_e_de_quem_ja_era(engine, cliente):
+    # Pedido de Karine (02/12/2026): todo C2 aceito no mês, pelo valor total, sem ×13÷12.
+    with Session(engine) as s:
+        estreante = GrupoEconomico(nome="Estreante")
+        s.add(estreante)
+        s.flush()
+        antigo = s.query(GrupoEconomico).filter_by(nome="Antigo").one()
+        s.add_all([
+            Oportunidade(grupo_id=estreante.id, nome="legal", servico="Legalização Empresarial", linha_servico=LinhaServico.C2,
+                         situacao=Situacao.ACEITA, data_aceite=date(2026, 10, 12), preco_mensal=D("3500")),
+            Oportunidade(grupo_id=estreante.id, nome="sem preço", servico="Auditoria", linha_servico=LinhaServico.C2,
+                         situacao=Situacao.ACEITA, data_aceite=date(2026, 10, 15)),
+            Oportunidade(grupo_id=antigo.id, nome="março", servico="Auditoria", linha_servico=LinhaServico.C2,
+                         situacao=Situacao.ACEITA, data_aceite=date(2026, 3, 2), preco_anual=D("10000")),
+            Oportunidade(grupo_id=antigo.id, nome="ano passado", servico="Perícia", linha_servico=LinhaServico.C2,
+                         situacao=Situacao.ACEITA, data_aceite=date(2025, 12, 20), preco_anual=D("9999")),
+            Oportunidade(grupo_id=antigo.id, nome="em aberto", servico="Consultoria", linha_servico=LinhaServico.C2,
+                         situacao=Situacao.EM_AVALIACAO, preco_anual=D("7777")),
+        ])
+        s.commit()
+    c = _kpis(cliente)["consultoria"]
+    # Antigo: consultoria 24.000 (já era cliente) + Estreante: legalização 3.500 (cliente novo); C1 e não aceita ficam fora
+    assert D(c["valor"]) == D("27500.00") and c["unidade"] == "R$"
+    assert c["resumo"] == "2 serviço(s) pontual(is) aceito(s) no mês · 2 grupo(s)"
+    x = c["extras"]
+    assert (D(x["novos"]), x["novos_qtd"], D(x["clientes"]), x["clientes_qtd"]) == (D("3500"), 1, D("24000"), 1)
+    assert (D(x["ano"]), x["ano_qtd"]) == (D("37500.00"), 3)  # + auditoria de março; dezembro de 2025 fica fora
+    assert c["falta"] == ["1 serviço(s) pontual(is) aceito(s) no mês sem valor: preencha o preço para entrar"]
+    assert [(i["grupo"], i["secao"], i["detalhe"]) for i in c["itens"]] == [
+        ("Antigo", "Já era cliente", "Consultoria · aceite em 08/10"),
+        ("Estreante", "Cliente novo", "Legalização Empresarial · aceite em 12/10"),
+    ]
+    assert sum(D(i["valor"]) for i in c["itens"]) == D(c["valor"])
+
+
+def test_consultoria_vendida_sem_venda_no_mes_e_zero_e_vem_logo_depois_do_mrr_novo(cliente):
+    r = cliente.get("/api/inteligencia/kpis-lideranca", headers=ADMIN, params={"mes": "2026-09", "hoje": HOJE})
+    kpis = r.json()["kpis"]
+    assert [k["chave"] for k in kpis][:2] == ["mrr_novo", "consultoria"]
+    c = kpis[1]
+    assert D(c["valor"]) == D("0") and c["itens"] == [] and c["falta"] == []
+
+
 def test_churn_da_base_no_ano_por_grupos_e_por_faturamento(cliente):
     c = _kpis(cliente)["churn"]
     assert c["titulo"] == "Churn da base no ano"
@@ -125,7 +168,7 @@ def test_churn_da_base_no_ano_por_grupos_e_por_faturamento(cliente):
 
 def test_nenhum_indicador_tem_numero_no_nome(cliente):
     titulos = [k["titulo"] for k in _kpis(cliente).values()]
-    assert titulos == ["MRR novo no mês", "Ticket médio mensal", "Upsell sobre o MRR", "Churn da base no ano",
+    assert titulos == ["MRR novo no mês", "Consultoria vendida no mês", "Ticket médio mensal", "Upsell sobre o MRR", "Churn da base no ano",
                        "Churn de quem entrou em 2026", "Cobertura de relacionamento", "Integralidade do cadastro"]
 
 

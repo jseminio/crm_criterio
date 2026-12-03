@@ -11,6 +11,8 @@ entrou na conta e, quando falta registro para ele valer, o que falta — nunca u
 - **Upsell sobre o MRR** (18): recorrente (expansão e aditivo + contrato novo de quem já era cliente) e
   não recorrente (consultoria e legalização aceitas por quem já era cliente), cada um sobre o MRR do
   fim do mês anterior. Meta: 10% (09/10/2026).
+- **Consultoria vendida no mês** (pedido de Karine, 02/12/2026): todo serviço pontual (C2) aceito no mês, de cliente
+  novo ou de quem já era cliente, pelo valor total do serviço (não é MRR). Acumulado do ano junto.
 - **Churn da base no ano** (17; coorte, decisão de Eduardo em 13/10/2026): da carteira de 31/12 do ano
   anterior, até o fim do mês, por **grupos** (os que pediram para encerrar o último contrato ÷ a base) e por
   **faturamento** (o MRR perdido, com a contração, ÷ o MRR da base, como 1 − GRR). O baseline é o churn do
@@ -43,6 +45,7 @@ from crm.api.classificacao import parametros_vigentes
 from crm.db.modelos import Contrato, GrupoEconomico, Oportunidade
 from crm.domain import mrr as regras_de_mrr
 from crm.domain.eventos_de_contrato import encerramento_vigente, saida_vigente
+from crm.domain.parcelas import total_do_servico
 from crm.domain import sucesso as regras_do_sucesso
 from crm.domain.listas import LinhaServico, Situacao, SituacaoContrato, TipoDeEventoDeContrato
 
@@ -269,6 +272,43 @@ def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
                    "Cada um sobre o MRR do fim do mês anterior.",
     )
 
+    # ------------------------------------------------ consultoria vendida no mês (pedido de Karine, 02/12/2026)
+    # Todo serviço pontual (C2: consultoria, legalização, auditoria, FSCP, DIRPF, perícia) aceito no mês, de cliente novo
+    # ou de quem já era cliente, pelo valor total do serviço — sem ×13÷12, porque não é recorrente. O Upsell continua
+    # contando só a parte de quem já era cliente; aqui entra tudo.
+    def pontuais_entre(a: date, b: date) -> list[Oportunidade]:
+        return list(sessao.scalars(sa.select(Oportunidade).where(
+            Oportunidade.situacao == Situacao.ACEITA, Oportunidade.data_aceite.between(a, b),
+            Oportunidade.linha_servico == LinhaServico.C2,
+        ).order_by(Oportunidade.data_aceite, Oportunidade.id)))
+
+    def valor_pontual(o: Oportunidade) -> Decimal | None:
+        total = total_do_servico(o.preco_anual, o.preco_mensal)
+        return total if total is not None and total > 0 else None
+
+    vendidos = [(o, valor_pontual(o), era_cliente(o.grupo_id, o.data_aceite)) for o in pontuais_entre(de, ate)]
+    com_valor = [(o, v, ja) for o, v, ja in vendidos if v is not None]
+    sem_valor = [o for o, v, _ in vendidos if v is None]
+    de_clientes = [v for _, v, ja in com_valor if ja]
+    de_novos = [v for _, v, ja in com_valor if not ja]
+    no_ano = [v for o in pontuais_entre(date(de.year, 1, 1), ate) if (v := valor_pontual(o)) is not None]
+    kpi_consultoria = Kpi(
+        chave="consultoria", titulo="Consultoria vendida no mês", valor=sum(de_novos + de_clientes, ZERO), unidade="R$",
+        resumo=f"{len(com_valor)} serviço(s) pontual(is) aceito(s) no mês · {len({o.grupo_id for o, _, _ in com_valor})} grupo(s)",
+        falta=([f"{len(sem_valor)} serviço(s) pontual(is) aceito(s) no mês sem valor: preencha o preço para entrar"]
+               if sem_valor else []),
+        extras={"novos": sum(de_novos, ZERO), "novos_qtd": len(de_novos),
+                "clientes": sum(de_clientes, ZERO), "clientes_qtd": len(de_clientes),
+                "ano": sum(no_ano, ZERO), "ano_qtd": len(no_ano)},
+        itens=[Item(grupo=nomes.get(o.grupo_id, "?"), grupo_id=o.grupo_id,
+                    detalhe=f"{o.servico or 'serviço pontual'} · aceite em {o.data_aceite:%d/%m}", valor=v,
+                    secao="Já era cliente" if ja else "Cliente novo")
+               for o, v, ja in com_valor],
+        explicacao="Soma do valor total (o preço anual; sem ele, o mensal) dos serviços pontuais (C2: consultoria, "
+                   "legalização, auditoria, FSCP, DIRPF e perícia) aceitos no mês, de cliente novo ou de quem já era "
+                   "cliente. Não é MRR: não divide por 12. Serviço aceito sem preço não entra: aparece em Falta.",
+    )
+
     # ------------------------------------------------ churn no ano: a base de 31/12 e quem entrou no ano
     # Por coorte (decisão de Eduardo em 13/10/2026): a base é a carteira de 31/12 do ano anterior; quem entrou no ano
     # tem o seu card, à parte. Cada card mostra duas visões: por **grupos** (os que pediram para encerrar o último
@@ -489,7 +529,7 @@ def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
     )
 
     return KpisResposta(mes=mes, de=de, ate=ate,
-                        kpis=[kpi20, kpi19, kpi18, kpi_churn, kpi_churn_novos, kpi21, kpi_integralidade])
+                        kpis=[kpi20, kpi_consultoria, kpi19, kpi18, kpi_churn, kpi_churn_novos, kpi21, kpi_integralidade])
 
 
 def roteador_de_kpis(obter_sessao: Callable[[], Iterator[Session]]) -> APIRouter:

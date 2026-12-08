@@ -1516,6 +1516,18 @@ td > .celula-fonte { display: block; }
 
 .composicao-fora td { color: var(--texto-medio); }
 .composicao-linha-resumo { margin: 0 0 var(--e1); }
+/* Regimes tributários da carteira (08/12/2026), na Saúde da carteira. */
+.regimes { background: var(--surface-card); border: 1px solid var(--borda); border-top: 4px solid #0072b2; border-radius: var(--raio-md);
+  padding: var(--e3) var(--e4); margin: var(--e4) 0; display: flex; flex-direction: column; gap: var(--e2); }
+.regimes-cabecalho { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--e2); }
+.regimes-cabecalho h3 { margin: 0; }
+.regimes-resumo, .regimes-nota { font-size: 13px; color: var(--texto-medio); }
+.regimes-nota { margin: 0; }
+.regimes-tabela { width: 100%; }
+.regimes-pct { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--e2); min-width: 120px; }
+.regimes-barra { display: inline-block; height: 8px; border-radius: 2px; background: #0072b2; }
+.regimes > .ind-composicao-solto { margin: 0; align-self: flex-start; }
+@media (max-width: 640px) { .regimes { padding: var(--e3); overflow-x: auto; } .regimes-pct { min-width: 0; } }
 /* "Exportar" no topo do painel da composição (08/12/2026): Excel ou PDF do que o painel mostra. */
 .composicao-exportar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--e2); margin: 0 0 var(--e3); }
 .composicao-exportar-rotulo { font-size: 13px; color: var(--texto-medio); }

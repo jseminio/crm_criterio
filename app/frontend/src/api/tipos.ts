@@ -3082,3 +3082,31 @@ export interface ComposicaoExportada {
   textos: string[];
   tabelas: TabelaExportada[];
 }
+
+/** A carteira ativa por regime tributário (Saúde da carteira, 08/12/2026). */
+export interface LinhaDoRegime {
+  regime: string;
+  clientes: number;
+  pct_clientes: string;
+  cnpjs: number;
+  mrr: string;
+  pct_mrr: string;
+}
+
+export interface ClienteDoRegime {
+  grupo_id: number;
+  grupo: string;
+  regime: string;
+  outros_regimes: string[];
+  cnpjs: number;
+  mrr: string;
+}
+
+export interface RegimesDaCarteira {
+  mrr: string;
+  clientes: number;
+  cnpjs: number;
+  clientes_em_mais_de_um_regime: number;
+  linhas: LinhaDoRegime[];
+  itens: ClienteDoRegime[];
+}

@@ -77,6 +77,7 @@ from crm.api.integracoes import Testadores, roteador_de_integracoes, testar_gran
 from crm.api.granola import laco_do_granola, roteador_do_granola
 from crm.granola.cliente import novo_http as http_real_do_granola
 from crm.api.propostas_em_aberto import roteador_de_propostas_em_aberto
+from crm.api.exportacao_da_composicao import roteador_da_exportacao_da_composicao
 from crm.api.kpis_lideranca import roteador_de_kpis
 from crm.api.integralidade import roteador_de_lacunas
 from crm.api.reajustes import roteador_de_reajustes
@@ -418,6 +419,7 @@ def criar_app(
     api.include_router(roteador_de_metas(obter_sessao))
     api.include_router(roteador_de_inteligencia(obter_sessao))
     api.include_router(roteador_de_propostas_em_aberto(obter_sessao))
+    api.include_router(roteador_da_exportacao_da_composicao())
     api.include_router(roteador_do_sucesso(obter_sessao, servicos_da_ata or servicos_da_ata_reais))
     api.include_router(roteador_de_ajustes(obter_sessao))
     api.include_router(roteador_do_acesso(obter_sessao, lambda: config_de_entrada, tentativas))

@@ -128,6 +128,7 @@ import type {
   Integracoes,
   KpisDaLideranca,
   QuadroDePropostas,
+  ComposicaoExportada,
   PreviaDaMescla,
   SugestaoDeMescla,
   ComparacaoDosEnvios,
@@ -255,11 +256,16 @@ function avisarSePerdeu(status: number) {
 }
 
 /** Baixa um arquivo da API levando a entrada junto (um link comum não leva o token). O nome vem do
- * cabeçalho da resposta; sem ele, o `sugerido`. */
-export async function baixarArquivo(caminho: string, sugerido = "arquivo", novaAba = false): Promise<void> {
+ * cabeçalho da resposta; sem ele, o `sugerido`. Com `corpoJson`, o pedido é POST com esse corpo. */
+export async function baixarArquivo(caminho: string, sugerido = "arquivo", novaAba = false, corpoJson?: unknown): Promise<void> {
   let resposta: Response;
   try {
-    resposta = await fetch(caminho, { headers: await cabecalhoDeEntrada() });
+    resposta = corpoJson === undefined
+      ? await fetch(caminho, { headers: await cabecalhoDeEntrada() })
+      : await fetch(caminho, {
+        method: "POST", body: JSON.stringify(corpoJson),
+        headers: { ...(await cabecalhoDeEntrada()), "Content-Type": "application/json" },
+      });
   } catch {
     throw new ErroDaApi(0, "Não consegui falar com o servidor. Ele está no ar?");
   }
@@ -900,6 +906,9 @@ export const api = {
     baixarArquivo(comParametros("/api/inteligencia/integralidade/planilha", { corte }), "pendencias-de-cadastro.xlsx"),
   propostasEmAberto: () => pedir<QuadroDePropostas>("/api/inteligencia/propostas-em-aberto"),
   baixarPropostasEmAberto: () => baixarArquivo("/api/inteligencia/propostas-em-aberto/planilha", "propostas-em-aberto.xlsx"),
+  // Exportar a composição de um indicador (08/12/2026): o que o painel mostra, em Excel ou PDF
+  exportarComposicao: (composicao: ComposicaoExportada, formato: "xlsx" | "pdf") =>
+    baixarArquivo(`/api/exportacao/composicao?formato=${formato}`, `composicao.${formato}`, false, composicao),
   // Configurações › Integrações (07/10/2026)
   integracoes: () => pedir<Integracoes>("/api/configuracoes/integracoes"),
   salvarIntegracao: (chave: string, mudanca: { valores?: Record<string, string>; apagar?: string[] }) =>

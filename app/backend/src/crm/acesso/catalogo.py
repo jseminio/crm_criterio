@@ -256,6 +256,8 @@ ROTAS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("GET|POST", r"/api/backup/(exportar|importar|verificar)", ("configuracoes.backup",)),
     # migrar do CRM local para a nuvem (10/10/2026): só o Administrador — a rota confere
     ("POST", r"/api/migracao/(previa|migrar)", ("configuracoes.backup",)),
+    # Exportar a composição de um indicador (08/12/2026): só formata o que a tela já mostrou, sem ler o banco
+    ("POST", r"/api/exportacao/composicao", ()),
 )
 _COMPILADAS = [(set(m.split("|")), re.compile(p + r"/?"), ps) for m, p, ps in ROTAS]
 

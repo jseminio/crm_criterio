@@ -7,8 +7,10 @@
  * Estado nunca só pela cor (PAD-002): a etiqueta traz a palavra.
  */
 
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { api } from "../api/cliente";
+import { lerCard, lerComposicao } from "./lerComposicao";
 import { Modal } from "./Modal";
 
 export type Tom = "azul" | "verde" | "ambar" | "vermelho" | "dourado" | "violeta" | "rosa" | "marinho";
@@ -51,8 +53,10 @@ export function Indicador({
 }) {
   const id = useId();
   const [aberto, definirAberto] = useState(false);
+  const card = useRef<HTMLElement>(null);
   return (
     <section
+      ref={card}
       className={`numero ind ind-${tom} ${pendente ? "numero-pendente" : ""} ${className}`}
       tabIndex={0}
       aria-describedby={children ? id : undefined}
@@ -81,7 +85,10 @@ export function Indicador({
           {children}
         </div>
       )}
-      {aberto && composicao && <PainelDaComposicao composicao={composicao} aoFechar={() => definirAberto(false)} />}
+      {aberto && composicao && (
+        <PainelDaComposicao composicao={composicao} aoFechar={() => definirAberto(false)}
+          linhasDoCard={() => (card.current ? lerCard(card.current) : [])} />
+      )}
     </section>
   );
 }
@@ -101,11 +108,49 @@ export function BotaoDeComposicao({ composicao, rotulo = "ver" }: { composicao: 
 }
 
 /** No `body`, fora do card: senão o foco dentro do modal manteria aberta a explicação do card. Em modal desde
- * 15/10/2026 (sugestão do Jesse): a composição é leitura de tabela e ganha largura. */
-function PainelDaComposicao({ composicao, aoFechar }: { composicao: Composicao; aoFechar: () => void }) {
+ * 15/10/2026 (sugestão do Jesse): a composição é leitura de tabela e ganha largura.
+ *
+ * "Exportar" (08/12/2026, pedido de Karine): Excel ou PDF do que o painel está mostrando, com o card no topo. */
+function PainelDaComposicao({ composicao, aoFechar, linhasDoCard }: {
+  composicao: Composicao;
+  aoFechar: () => void;
+  linhasDoCard?: () => string[];
+}) {
+  const conteudo = useRef<HTMLDivElement>(null);
+  const [gerando, definirGerando] = useState<"xlsx" | "pdf" | null>(null);
+  const [erro, definirErro] = useState<string | null>(null);
+
+  async function exportar(formato: "xlsx" | "pdf") {
+    if (!conteudo.current || gerando) return;
+    definirGerando(formato);
+    definirErro(null);
+    try {
+      await api.exportarComposicao({
+        titulo: composicao.titulo,
+        subtitulo: composicao.subtitulo ?? null,
+        card: linhasDoCard?.() ?? [],
+        ...lerComposicao(conteudo.current),
+      }, formato);
+    } catch (falha) {
+      definirErro(falha instanceof Error ? falha.message : "Não consegui gerar o arquivo. Tente de novo.");
+    } finally {
+      definirGerando(null);
+    }
+  }
+
   return createPortal(
     <Modal titulo={composicao.titulo} subtitulo={composicao.subtitulo} aoFechar={aoFechar}>
-      <div className="composicao">{composicao.conteudo()}</div>
+      <div className="composicao-exportar" role="group" aria-label="Exportar a composição">
+        <span className="composicao-exportar-rotulo">Exportar</span>
+        <button type="button" className="botao botao-secundario botao-pequeno" onClick={() => exportar("xlsx")} disabled={gerando !== null}>
+          {gerando === "xlsx" ? "Gerando…" : "Excel"}
+        </button>
+        <button type="button" className="botao botao-secundario botao-pequeno" onClick={() => exportar("pdf")} disabled={gerando !== null}>
+          {gerando === "pdf" ? "Gerando…" : "PDF"}
+        </button>
+        {erro && <span className="composicao-exportar-erro" role="alert">{erro}</span>}
+      </div>
+      <div className="composicao" ref={conteudo}>{composicao.conteudo()}</div>
     </Modal>,
     document.body,
   );

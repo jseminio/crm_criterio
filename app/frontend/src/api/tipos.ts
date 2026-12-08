@@ -3063,3 +3063,22 @@ export interface RelatorioDoParceiro {
   linhas: { empresa: string; indicada_em: string | null; etapa: string; proximo_passo: string | null; servico_contratado: string | null }[];
   fees: { empresa: string; competencia: string; valor: string; situacao: string }[];
 }
+
+/** O que o painel "Ver composição" mostrava, para exportar em Excel ou PDF (08/12/2026). Tudo em texto, como a
+ * tela mostra: o servidor reconhece dinheiro, percentual, número e data. */
+export interface TabelaExportada {
+  titulo?: string | null;
+  cabecalho: string[];
+  linhas: string[][];
+  rodape: string[][];
+}
+
+export interface ComposicaoExportada {
+  titulo: string;
+  subtitulo?: string | null;
+  /** As linhas do card: o nome do indicador, o número e as linhas de apoio. */
+  card: string[];
+  /** As frases do painel fora das tabelas. */
+  textos: string[];
+  tabelas: TabelaExportada[];
+}

@@ -301,6 +301,24 @@ A composição é leitura de tabela e ganha largura. **Edição continua no pain
 eventos, premissas, mescla do questionário), que deixa ver a tela de trás. Esc, o X ou um clique fora fecham; o foco
 entra no modal e volta para o botão ao fechar. `componentes/Modal.tsx`, usado por `Indicador` e `BotaoDeComposicao`.
 
+## Exportar a composição em Excel ou PDF (08/12/2026)
+
+Pedido de Karine, amostra aprovada em 08/12/2026: todo painel **"Ver composição"** tem, no topo, **Exportar · Excel ·
+PDF**. O arquivo é o retrato do que o painel mostra, na ordem e com a ordenação escolhida: o card do indicador (nome,
+número e linhas de apoio), as frases do painel e cada tabela com o seu título, cabeçalho, linhas e total. Vale para
+todos os indicadores, inclusive os novos, sem código por indicador.
+
+- **Como funciona:** a tela lê o painel aberto (`componentes/lerComposicao.ts`: tabelas célula por célula, sem botões,
+  campos, setas de ordenar e explicações do mouse) e manda para `POST /api/exportacao/composicao?formato=xlsx|pdf`
+  (`relatorios/exportacao_da_composicao.py`). A rota não lê o banco, só formata o que a pessoa já viu; por isso basta
+  ter entrado no CRM.
+- **Excel:** aba **Resumo** (título, card, frases, quem exportou e quando) e aba **Composição** (as tabelas, uma embaixo
+  da outra). Dinheiro ("R$ 1.234,56"), percentual, número e data viram número e data, para somar e ordenar.
+- **PDF:** A4 (deitado quando a tabela tem mais de 5 colunas), com o card em destaque, cabeçalho da tabela repetido a
+  cada página e rodapé com data, quem exportou e "Página X de Y". Biblioteca `reportlab` (no `pyproject.toml`).
+- O nome do arquivo é "<título do indicador> - AAAA-MM-DD". Linha que abre por dentro (contratos do cliente no MRR da
+  carteira) só sai aberta se estiver aberta na tela.
+
 ## Mesclar o questionário com uma oportunidade aberta (15/10/2026)
 
 Amostra aprovada por Eduardo em 15/10/2026. O caso clássico (a Mainô): o card nasce do lead, sem CNPJ, e o

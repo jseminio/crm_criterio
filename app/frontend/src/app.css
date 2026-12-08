@@ -1516,6 +1516,11 @@ td > .celula-fonte { display: block; }
 
 .composicao-fora td { color: var(--texto-medio); }
 .composicao-linha-resumo { margin: 0 0 var(--e1); }
+/* "Exportar" no topo do painel da composição (08/12/2026): Excel ou PDF do que o painel mostra. */
+.composicao-exportar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--e2); margin: 0 0 var(--e3); }
+.composicao-exportar-rotulo { font-size: 13px; color: var(--texto-medio); }
+.botao-pequeno { min-height: 28px; padding: var(--e1) var(--e3); font-size: 13px; }
+.composicao-exportar-erro { flex-basis: 100%; text-align: right; font-size: 13px; color: var(--perda); }
 .composicao h3 { margin: var(--e3) 0 var(--e2); }
 .recortes .ind-composicao-solto { --cor: var(--foco); }
 

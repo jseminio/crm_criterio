@@ -22,6 +22,7 @@ import { LinkDeArquivo } from "../componentes/LinkDeArquivo";
 import { usarAcesso } from "../entrada";
 import { BotaoDeComposicao, Explicavel } from "../componentes/Indicador";
 import { NrrNoAno } from "../componentes/NrrNoAno";
+import { RegimesDaCarteira } from "../componentes/RegimesDaCarteira";
 import { LinkDoGrupo } from "../componentes/AberturaDeCard";
 
 interface ColunaExtra {
@@ -453,6 +454,7 @@ export function Carteira({ listas }: { listas: Listas | null }) {
 
       <AnaliseDaIA />
       <RevisaoMensal />
+      <RegimesDaCarteira />
 
       {isc && (
         <>

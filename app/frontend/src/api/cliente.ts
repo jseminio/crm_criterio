@@ -129,6 +129,7 @@ import type {
   KpisDaLideranca,
   QuadroDePropostas,
   ComposicaoExportada,
+  RegimesDaCarteira,
   PreviaDaMescla,
   SugestaoDeMescla,
   ComparacaoDosEnvios,
@@ -906,6 +907,8 @@ export const api = {
     baixarArquivo(comParametros("/api/inteligencia/integralidade/planilha", { corte }), "pendencias-de-cadastro.xlsx"),
   propostasEmAberto: () => pedir<QuadroDePropostas>("/api/inteligencia/propostas-em-aberto"),
   baixarPropostasEmAberto: () => baixarArquivo("/api/inteligencia/propostas-em-aberto/planilha", "propostas-em-aberto.xlsx"),
+  // Saúde da carteira › regimes tributários (08/12/2026)
+  regimesDaCarteira: () => pedir<RegimesDaCarteira>("/api/carteira/regimes"),
   // Exportar a composição de um indicador (08/12/2026): o que o painel mostra, em Excel ou PDF
   exportarComposicao: (composicao: ComposicaoExportada, formato: "xlsx" | "pdf") =>
     baixarArquivo(`/api/exportacao/composicao?formato=${formato}`, `composicao.${formato}`, false, composicao),

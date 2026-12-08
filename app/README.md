@@ -301,6 +301,22 @@ A composição é leitura de tabela e ganha largura. **Edição continua no pain
 eventos, premissas, mescla do questionário), que deixa ver a tela de trás. Esc, o X ou um clique fora fecham; o foco
 entra no modal e volta para o botão ao fechar. `componentes/Modal.tsx`, usado por `Indicador` e `BotaoDeComposicao`.
 
+## Regimes tributários da carteira (08/12/2026)
+
+Pedido de Karine, amostra aprovada em 08/12/2026: quadro na **Saúde da carteira**, logo depois da Revisão mensal, com
+cada regime tributário (Lucro Real, Lucro Presumido, Simples Nacional, Outro…), quantos **clientes**, o **% dos
+clientes**, quantos **CNPJs** com contrato, o **MRR** e o **% do MRR**, com a linha de total.
+
+- **Universo:** só a carteira ativa, os clientes com contrato somado no MRR de hoje. A conta é a do card "MRR atual da
+  carteira" (`recebimentos.carteira`), então o total bate com ele.
+- **MRR:** dividido contrato a contrato pelo regime do CNPJ do contrato (`Empresa.regime_tributario`). Contrato sem
+  empresa fica em "Contrato sem CNPJ"; empresa sem regime, em "Sem regime no cadastro".
+- **Cliente com CNPJs em mais de um regime:** conta uma vez, no regime de maior MRR; a nota abaixo do quadro diz
+  quantos são, e a composição mostra os outros regimes de cada um.
+- **Ver composição:** cliente a cliente (regime principal, outros regimes, CNPJs, MRR), com o Exportar Excel/PDF.
+- `GET /api/carteira/regimes` (`api/regimes_da_carteira.py`, permissão "Saúde da carteira › ver") e
+  `componentes/RegimesDaCarteira.tsx`.
+
 ## Exportar a composição em Excel ou PDF (08/12/2026)
 
 Pedido de Karine, amostra aprovada em 08/12/2026: todo painel **"Ver composição"** tem, no topo, **Exportar · Excel ·

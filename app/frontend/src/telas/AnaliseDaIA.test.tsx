@@ -12,6 +12,7 @@ vi.mock("../api/cliente", async () => {
     api: {
       classificacaoDaCarteira: vi.fn(),
       analiseDaCarteira: vi.fn(),
+      regimesDaCarteira: vi.fn().mockResolvedValue({ mrr: "0", clientes: 0, cnpjs: 0, clientes_em_mais_de_um_regime: 0, linhas: [], itens: [] }),
       gerarAnaliseDaCarteira: vi.fn(),
       revisoesDaCarteira: vi.fn().mockResolvedValue([]),
       registrarRevisaoDaCarteira: vi.fn(),

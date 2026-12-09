@@ -301,6 +301,21 @@ A composição é leitura de tabela e ganha largura. **Edição continua no pain
 eventos, premissas, mescla do questionário), que deixa ver a tela de trás. Esc, o X ou um clique fora fecham; o foco
 entra no modal e volta para o botão ao fechar. `componentes/Modal.tsx`, usado por `Indicador` e `BotaoDeComposicao`.
 
+## Cliente e CNPJ em todo relatório exportado (09/12/2026)
+
+Pedido de Karine: todo arquivo exportado começa com **Cliente (razão social)** e **CNPJ**, e depois vêm os dados do
+relatório. Vale para o Exportar da composição (Excel e PDF), o Funil (Grade), os Contratos, as Propostas em aberto
+(aba Propostas) e as Pendências de cadastro.
+
+- Linha do cliente inteiro (o grupo) com vários CNPJs: a linha **se repete uma vez por CNPJ**, com os mesmos valores.
+  Somar a coluna conta o cliente mais de uma vez; o arquivo avisa e a linha de total continua a da tela.
+- Linha que já é de uma empresa (contrato, registro de cadastro): só aquele CNPJ.
+- Cliente sem empresa cadastrada: o nome do grupo no lugar da razão social e o CNPJ em branco. Linha que não é de
+  cliente (lead, contato solto): as duas colunas em branco.
+- O nome do grupo continua numa coluna ao lado ("Grupo no CRM", ou a coluna Cliente original da composição).
+- Na composição, a tela marca o cliente de cada linha com `data-grupo-id` (no `LinkDoGrupo`) e o servidor busca as
+  empresas (`crm.relatorios.cliente_e_cnpj`).
+
 ## Regimes tributários da carteira (08/12/2026)
 
 Pedido de Karine, amostra aprovada em 08/12/2026: quadro na **Saúde da carteira**, logo depois da Revisão mensal, com

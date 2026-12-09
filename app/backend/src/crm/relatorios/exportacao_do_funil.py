@@ -17,8 +17,11 @@ from openpyxl.styles import Font, PatternFill
 
 __all__ = ["COLUNAS", "LinhaDoFunil", "gerar_planilha_do_funil"]
 
-COLUNAS = ["Cliente", "Oportunidade", "Situação", "Temperatura", "Captador", "Originação", "Mensal", "Anual"]
-_LARGURAS = [36, 40, 18, 14, 20, 13, 15, 15]
+COLUNAS = ["Cliente (razão social)", "CNPJ", "Grupo no CRM", "Oportunidade", "Situação", "Temperatura", "Captador",
+           "Originação", "Mensal", "Anual"]
+"""Cliente (razão social) e CNPJ primeiro (09/12/2026); a oportunidade de um grupo com vários CNPJs sai numa linha
+por CNPJ (`crm.relatorios.cliente_e_cnpj`)."""
+_LARGURAS = [40, 20, 30, 40, 18, 14, 20, 13, 15, 15]
 _CINZA_CLARO = "F2F2F2"
 _DINHEIRO = "R$ #,##0.00"
 
@@ -27,6 +30,8 @@ _DINHEIRO = "R$ #,##0.00"
 class LinhaDoFunil:
     """Uma linha da Grade, já com o nome do cliente resolvido."""
 
+    razao_social: str | None
+    cnpj: str | None
     cliente: str | None
     oportunidade: str
     situacao: str
@@ -50,18 +55,16 @@ def gerar_planilha_do_funil(linhas: list[LinhaDoFunil]) -> bytes:
         ws.column_dimensions[c.column_letter].width = _LARGURAS[col - 1]
 
     for linha, l in enumerate(linhas, start=2):
-        ws.cell(row=linha, column=1, value=l.cliente)
-        ws.cell(row=linha, column=2, value=l.oportunidade)
-        ws.cell(row=linha, column=3, value=l.situacao)
-        ws.cell(row=linha, column=4, value=l.temperatura)
-        ws.cell(row=linha, column=5, value=l.captador)
-        ws.cell(row=linha, column=6, value=l.originacao).number_format = "DD/MM/YYYY"
-        for col, valor in ((7, l.mensal), (8, l.anual)):
+        valores = [l.razao_social, l.cnpj, l.cliente, l.oportunidade, l.situacao, l.temperatura, l.captador]
+        for col, valor in enumerate(valores, start=1):
+            ws.cell(row=linha, column=col, value=valor)
+        ws.cell(row=linha, column=8, value=l.originacao).number_format = "DD/MM/YYYY"
+        for col, valor in ((9, l.mensal), (10, l.anual)):
             c = ws.cell(row=linha, column=col, value=float(valor) if valor is not None else None)
             c.number_format = _DINHEIRO
 
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:H{max(len(linhas) + 1, 1)}"
+    ws.auto_filter.ref = f"A1:J{max(len(linhas) + 1, 1)}"
 
     saida = io.BytesIO()
     wb.save(saida)

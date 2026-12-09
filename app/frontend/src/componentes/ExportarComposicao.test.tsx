@@ -3,6 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/cliente";
+import { LinkDoGrupo } from "./AberturaDeCard";
 import { Indicador } from "./Indicador";
 import { lerCard, lerComposicao } from "./lerComposicao";
 import { TabelaDeComposicao } from "./TabelaDeComposicao";
@@ -59,6 +60,24 @@ describe("Exportar a composição", () => {
       linhas: [["Alfa Comércio", "R$ 1.300,00"], ["Beta Serviços", "R$ 4.000,00"]],
       rodape: [["Total", "R$ 5.300,00"]],
     }]);
+  });
+
+  it("manda o cliente (grupo) de cada linha marcada pelo LinkDoGrupo, para o servidor pôr Cliente e CNPJ", () => {
+    const { container } = render(
+      <div className="composicao">
+        <TabelaDeComposicao<{ id: number | null; nome: string }> linhas={[{ id: 7, nome: "Grupo Alfa" }, { id: null, nome: "Lead" }]}
+          chave={(l) => l.nome}
+          colunas={[{ titulo: "Cliente", valor: (l) => l.nome, mostrar: (l) => <LinkDoGrupo grupoId={l.id} nome={l.nome} /> }]} />
+      </div>,
+    );
+    const [tabela] = lerComposicao(container.querySelector(".composicao")!).tabelas;
+    expect(tabela.linhas).toEqual([["Grupo Alfa"], ["Lead"]]);
+    expect(tabela.grupos).toEqual([7, null]);
+  });
+
+  it("tabela sem cliente não manda grupos", () => {
+    const painel = abrir();
+    expect(lerComposicao(painel.querySelector(".composicao")!).tabelas[0].grupos).toBeUndefined();
   });
 
   it("lê o card sem o botão e sem a explicação do mouse", () => {

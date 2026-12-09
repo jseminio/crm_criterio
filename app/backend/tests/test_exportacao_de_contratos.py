@@ -72,7 +72,7 @@ def test_sem_contrato_devolve_o_cabecalho_e_total_zero(cliente):
 def test_traz_as_quinze_colunas_com_numero_e_data_de_verdade(cliente, dois):
     ws = _planilha(cliente.get("/api/contratos/exportar", params={"id": [dois["ativo"]]}))
     [linha] = _linhas(ws)
-    assert linha[:9] == ["Alfa", "Alfa Ltda", "12.345.678/0001-90", "BPO Financeiro", "Ativo", "Sim", 1500.5, 19506.5, 13]
+    assert linha[:9] == ["Alfa Ltda", "12.345.678/0001-90", "Alfa", "BPO Financeiro", "Ativo", "Sim", 1500.5, 19506.5, 13]
     assert [v.date() if isinstance(v, datetime) else v for v in linha[9:12]] == [
         date(2026, 3, 1), date(2026, 3, 1), date(2026, 4, 10),
     ]

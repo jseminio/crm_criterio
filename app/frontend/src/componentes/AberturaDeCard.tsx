@@ -57,12 +57,15 @@ export function ProvedorDeCards({ listas, children }: { listas: Listas | null; c
   );
 }
 
-/** O nome do cliente numa composição: abre o card do grupo. Sem grupo (lead, abordagem) fica só o texto. */
+/** O nome do cliente numa composição: abre o card do grupo. Sem grupo (lead, abordagem) fica só o texto.
+ * `data-grupo-id` (09/12/2026): o Exportar da composição lê o cliente da linha e põe Cliente e CNPJ no arquivo. */
 export function LinkDoGrupo({ grupoId, nome }: { grupoId: number | null | undefined; nome: ReactNode }) {
   const abertura = usarAberturaDeCard();
-  if (!abertura || grupoId === null || grupoId === undefined) return <>{nome}</>;
+  if (grupoId === null || grupoId === undefined) return <>{nome}</>;
+  if (!abertura) return <span data-grupo-id={grupoId}>{nome}</span>;
   return (
-    <button type="button" className="link-do-grupo" title="Abrir o card do grupo" onClick={() => abertura.abrirGrupo(grupoId)}>
+    <button type="button" className="link-do-grupo" title="Abrir o card do grupo" data-grupo-id={grupoId}
+      onClick={() => abertura.abrirGrupo(grupoId)}>
       {nome}
     </button>
   );

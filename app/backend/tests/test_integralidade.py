@@ -137,7 +137,8 @@ def test_planilha_das_pendencias(cadastro):
         passado = c.get("/api/inteligencia/integralidade/planilha", params={"corte": "Passado"})
     assert tudo.status_code == 200 and "pendencias-de-cadastro-" in tudo.headers["content-disposition"]
     ws = load_workbook(BytesIO(tudo.content))["Pendências"]
-    assert [c.value for c in ws[1]] == ["Corte", "Responsável", "Cadastro", "Registro", "Campo em falta", "Nível"]
+    assert [c.value for c in ws[1]] == ["Cliente (razão social)", "CNPJ", "Corte", "Responsável", "Cadastro", "Registro",
+                                       "Campo em falta", "Nível"]
     assert ws.max_row == 15  # cabeçalho + 14 campos em falta
     assert load_workbook(BytesIO(passado.content))["Pendências"].max_row == 1
 

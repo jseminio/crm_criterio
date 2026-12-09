@@ -56,13 +56,28 @@ export function lerTabela(tabela: HTMLTableElement, titulo?: string | null): Tab
   }
   const linhas: string[][] = [];
   const rodape: string[][] = [];
+  const grupos: (number | null)[] = [];
   for (const tr of corpo) {
     const valores = linhaDaTabela(tr);
     if (valores.every((v) => v === "")) continue;
-    (tr.classList.contains("composicao-total") ? rodape : linhas).push(valores);
+    if (tr.classList.contains("composicao-total")) {
+      rodape.push(valores);
+      continue;
+    }
+    linhas.push(valores);
+    grupos.push(grupoDaLinha(tr));
   }
   for (const tr of filhasDe(tabela.tFoot)) rodape.push(linhaDaTabela(tr));
-  return { titulo: titulo || tabela.getAttribute("aria-label") || null, cabecalho, linhas, rodape };
+  const tabelaLida: TabelaExportada = { titulo: titulo || tabela.getAttribute("aria-label") || null, cabecalho, linhas, rodape };
+  if (grupos.some((g) => g !== null)) tabelaLida.grupos = grupos;
+  return tabelaLida;
+}
+
+/** O cliente da linha (09/12/2026): o primeiro `data-grupo-id` dentro dela, posto pelo `LinkDoGrupo`. */
+function grupoDaLinha(tr: Element): number | null {
+  const marcado = tr.querySelector("[data-grupo-id]")?.getAttribute("data-grupo-id");
+  const id = marcado ? Number(marcado) : NaN;
+  return Number.isInteger(id) ? id : null;
 }
 
 /** As tabelas e as frases do painel, na ordem da tela. Um título (h2–h4) logo antes da tabela vira o título dela. */

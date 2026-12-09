@@ -67,20 +67,21 @@ def test_traz_as_oito_colunas_da_grade_com_numero_e_data_de_verdade(cliente, dua
     ws = _planilha(cliente.get("/api/oportunidades/exportar"))
     linhas = _linhas(ws)
     assert linhas == [
-        ["Alfa", "BPO Fiscal", Situacao.ENVIAR_PROPOSTA.value, "Quente", "Bruno",
+        # Sem empresa cadastrada: o nome do grupo no lugar da razão social e o CNPJ em branco (09/12/2026).
+        ["Alfa", None, "Alfa", "BPO Fiscal", Situacao.ENVIAR_PROPOSTA.value, "Quente", "Bruno",
          datetime(2026, 9, 1), 1500.5, 18006.0],
-        ["Alfa", "DP", Situacao.ACEITA.value, None, "Ana", datetime(2026, 8, 1), None, None],
+        ["Alfa", None, "Alfa", "DP", Situacao.ACEITA.value, None, "Ana", datetime(2026, 8, 1), None, None],
     ]
-    assert ws["G2"].number_format == "R$ #,##0.00"
+    assert ws["I2"].number_format == "R$ #,##0.00"
     assert ws.freeze_panes == "A2"
 
 
 def test_respeita_os_filtros_da_tela(cliente, duas):
     ws = _planilha(cliente.get("/api/oportunidades/exportar", params={"situacao": Situacao.ACEITA.value}))
-    assert [l[1] for l in _linhas(ws)] == ["DP"]
+    assert [l[3] for l in _linhas(ws)] == ["DP"]
 
     ws = _planilha(cliente.get("/api/oportunidades/exportar", params={"captador": "Bruno"}))
-    assert [l[1] for l in _linhas(ws)] == ["BPO Fiscal"]
+    assert [l[3] for l in _linhas(ws)] == ["BPO Fiscal"]
 
 
 def test_nao_para_nas_mil_da_grade(cliente, sessao: Session):

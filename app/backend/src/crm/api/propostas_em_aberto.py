@@ -31,6 +31,7 @@ from crm.domain import indicadores as regras_de_indicadores
 from crm.domain.listas import LinhaServico, Situacao
 from crm.domain.mrr import mensalizar
 from crm.domain.servicos import linha_do_servico
+from crm.relatorios.cliente_e_cnpj import COLUNA_CLIENTE, COLUNA_CNPJ, EmpresasDosClientes
 
 __all__ = ["roteador_de_propostas_em_aberto", "montar"]
 
@@ -190,8 +191,9 @@ def montar(sessao: Session, hoje: date) -> QuadroDePropostas:
     )
 
 
-def planilha(q: QuadroDePropostas) -> bytes:
-    """O mesmo quadro em Excel, para Eduardo ajustar antes de mandar (aba Quadro e aba Propostas)."""
+def planilha(q: QuadroDePropostas, empresas: EmpresasDosClientes | None = None) -> bytes:
+    """O mesmo quadro em Excel, para Eduardo ajustar antes de mandar (aba Quadro e aba Propostas). Na aba Propostas,
+    Cliente (razão social) e CNPJ primeiro, uma linha por CNPJ do grupo (09/12/2026)."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Quadro"
@@ -228,17 +230,19 @@ def planilha(q: QuadroDePropostas) -> bytes:
         ws.column_dimensions[col].width = 16
 
     wp = wb.create_sheet("Propostas")
-    wp.append(["Grupo", "Proposta", "Serviço", "Etapa", "Temperatura", "Captador", "Valor anual", "Mensalizado",
-               "Em On hold desde", "Dias em On hold"])
+    wp.append([COLUNA_CLIENTE, COLUNA_CNPJ, "Grupo no CRM", "Proposta", "Serviço", "Etapa", "Temperatura", "Captador",
+               "Valor anual", "Mensalizado", "Em On hold desde", "Dias em On hold"])
     for c in wp[1]:
         c.font = Font(bold=True)
     for p in q.propostas:
-        wp.append([p.grupo, p.nome, p.servico, p.etapa, p.temperatura or "", p.captador or "", float(p.anual),
-                   float(p.mensalizado), p.em_on_hold_desde, p.dias_em_on_hold])
-    for linha in wp.iter_rows(min_row=2, min_col=7, max_col=8):
+        pares = empresas.do_grupo(p.grupo_id, p.grupo) if empresas else [(p.grupo, "")]
+        for razao, cnpj in pares:
+            wp.append([razao, cnpj, p.grupo, p.nome, p.servico, p.etapa, p.temperatura or "", p.captador or "",
+                       float(p.anual), float(p.mensalizado), p.em_on_hold_desde, p.dias_em_on_hold])
+    for linha in wp.iter_rows(min_row=2, min_col=9, max_col=10):
         for c in linha:
             c.number_format = 'R$ #,##0.00'
-    for linha in wp.iter_rows(min_row=2, min_col=9, max_col=9):
+    for linha in wp.iter_rows(min_row=2, min_col=11, max_col=11):
         for c in linha:
             c.number_format = "dd/mm/yyyy"
     saida = io.BytesIO()
@@ -257,8 +261,9 @@ def roteador_de_propostas_em_aberto(obter_sessao: Callable[[], Iterator[Session]
     @r.get("/api/inteligencia/propostas-em-aberto/planilha")
     def baixar(sessao: Session = Depends(obter_sessao, scope="function"), hoje: date | None = None) -> Response:
         dia = hoje or date.today()
+        quadro = montar(sessao, dia)
         return Response(
-            planilha(montar(sessao, dia)),
+            planilha(quadro, EmpresasDosClientes(sessao, [p.grupo_id for p in quadro.propostas])),
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": f'attachment; filename="propostas-em-aberto-{dia:%Y%m%d}.xlsx"'},
         )

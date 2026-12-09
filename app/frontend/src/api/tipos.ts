@@ -3071,6 +3071,8 @@ export interface TabelaExportada {
   cabecalho: string[];
   linhas: string[][];
   rodape: string[][];
+  /** O cliente (grupo) de cada linha, quando a tela sabe: o servidor põe Cliente (razão social) e CNPJ no começo. */
+  grupos?: (number | null)[];
 }
 
 export interface ComposicaoExportada {

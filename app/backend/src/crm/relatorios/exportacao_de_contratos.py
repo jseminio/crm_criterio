@@ -18,12 +18,14 @@ from openpyxl.styles import Font, PatternFill
 
 __all__ = ["COLUNAS", "LinhaDeContrato", "gerar_planilha_de_contratos"]
 
+# Cliente (razão social da empresa do contrato) e CNPJ primeiro (09/12/2026). Contrato sem empresa sai com o nome do
+# grupo e o CNPJ em branco: o contrato é uma linha só, não se repete por CNPJ.
 COLUNAS = [
-    "Grupo", "Empresa", "CNPJ", "Escopo", "Situação", "Recorrente", "Preço mensal", "Preço anual",
+    "Cliente (razão social)", "CNPJ", "Grupo no CRM", "Escopo", "Situação", "Recorrente", "Preço mensal", "Preço anual",
     "Parcelas no ano", "Assinatura", "Data de competência", "Início do pagamento", "Data de fim",
     "Saída anunciada", "Signatário",
 ]
-_LARGURAS = [30, 40, 20, 36, 22, 11, 15, 15, 9, 13, 13, 13, 13, 13, 28]
+_LARGURAS = [40, 20, 30, 36, 22, 11, 15, 15, 9, 13, 13, 13, 13, 13, 28]
 _DINHEIRO = "R$ #,##0.00"
 _DATA = "DD/MM/YYYY"
 _CINZA_CLARO = "F2F2F2"
@@ -74,7 +76,7 @@ def gerar_planilha_de_contratos(linhas: list[LinhaDeContrato]) -> bytes:
         recorrente = None if l.recorrente is None else ("Sim" if l.recorrente else "Não")
         assinatura: date | str | None = l.assinatura or ("anterior ao CRM" if l.anterior_ao_crm else None)
         valores = [
-            l.grupo, l.empresa, _cnpj(l.cnpj), l.escopo, l.situacao, recorrente,
+            l.empresa or l.grupo, _cnpj(l.cnpj), l.grupo, l.escopo, l.situacao, recorrente,
             _dinheiro(l.preco_mensal), _dinheiro(l.preco_anual), l.parcelas_no_ano, assinatura,
             l.data_competencia, l.data_inicio_pagamento, l.data_fim, l.saida_em, l.signatario,
         ]

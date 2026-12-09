@@ -79,6 +79,7 @@ from crm.granola.cliente import novo_http as http_real_do_granola
 from crm.api.propostas_em_aberto import roteador_de_propostas_em_aberto
 from crm.api.exportacao_da_composicao import roteador_da_exportacao_da_composicao
 from crm.api.regimes_da_carteira import roteador_de_regimes_da_carteira
+from crm.relatorios.cliente_e_cnpj import EmpresasDosClientes
 from crm.api.kpis_lideranca import roteador_de_kpis
 from crm.api.integralidade import roteador_de_lacunas
 from crm.api.reajustes import roteador_de_reajustes
@@ -420,7 +421,7 @@ def criar_app(
     api.include_router(roteador_de_metas(obter_sessao))
     api.include_router(roteador_de_inteligencia(obter_sessao))
     api.include_router(roteador_de_propostas_em_aberto(obter_sessao))
-    api.include_router(roteador_da_exportacao_da_composicao())
+    api.include_router(roteador_da_exportacao_da_composicao(obter_sessao))
     api.include_router(roteador_de_regimes_da_carteira(obter_sessao))
     api.include_router(roteador_do_sucesso(obter_sessao, servicos_da_ata or servicos_da_ata_reais))
     api.include_router(roteador_de_ajustes(obter_sessao))
@@ -954,8 +955,11 @@ def _registrar(api: FastAPI) -> None:
                 Oportunidade.data_colocacao.desc().nulls_last(), Oportunidade.id.desc()
             )
         ).all()
+        empresas = EmpresasDosClientes(sessao, [o.grupo_id for o, _ in linhas])
         conteudo = gerar_planilha_do_funil([
             LinhaDoFunil(
+                razao_social=razao or None,
+                cnpj=cnpj or None,
                 cliente=nome,
                 oportunidade=o.nome,
                 situacao=o.situacao.value,
@@ -966,6 +970,7 @@ def _registrar(api: FastAPI) -> None:
                 anual=o.preco_anual,
             )
             for o, nome in linhas
+            for razao, cnpj in empresas.do_grupo(o.grupo_id, nome)
         ])
         return Response(
             conteudo,

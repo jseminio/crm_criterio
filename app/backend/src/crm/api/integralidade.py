@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload
 
+from crm.relatorios.cliente_e_cnpj import COLUNA_CLIENTE, COLUNA_CNPJ, EmpresasDosClientes
 from crm.api import sucesso
 from crm.db.modelos import Contrato, Empresa, GrupoEconomico, Oportunidade, PessoaContato, VinculoDeContato
 from crm.domain.listas import LinhaServico, Origem, Situacao, SituacaoContrato, TipoDeEventoDeContrato
@@ -364,22 +365,26 @@ def lacunas(campos: list[Campo], *, grupo_id: int | None = None, cadastro: str |
             and (registro_id is None or c.registro_id == registro_id)]
 
 
-def planilha(registros: list[RegistroPendente]) -> bytes:
-    """Uma linha por campo em falta, para distribuir o trabalho."""
+def planilha(registros: list[RegistroPendente], empresas: EmpresasDosClientes | None = None) -> bytes:
+    """Uma linha por campo em falta, para distribuir o trabalho. Cliente (razão social) e CNPJ primeiro
+    (09/12/2026): o da empresa do registro, ou uma linha por CNPJ do grupo; em branco se o registro não é de
+    cliente (contato solto)."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Pendências"
-    ws.append(["Corte", "Responsável", "Cadastro", "Registro", "Campo em falta", "Nível"])
+    ws.append([COLUNA_CLIENTE, COLUNA_CNPJ, "Corte", "Responsável", "Cadastro", "Registro", "Campo em falta", "Nível"])
     for celula in ws[1]:
         celula.font = Font(bold=True)
     for r in registros:
+        pares = empresas.da_linha(r.grupo_id, r.empresa_id) if empresas else [("", "")]
         for campo, obrigatorio in r.faltam:
-            ws.append([r.corte, r.responsavel or "Sem responsável", r.cadastro, r.registro, campo,
-                       "Obrigatório" if obrigatorio else "Prioritário"])
-    for col, largura in zip("ABCDEF", (10, 16, 14, 60, 40, 13)):
+            for razao, cnpj in pares:
+                ws.append([razao, cnpj, r.corte, r.responsavel or "Sem responsável", r.cadastro, r.registro, campo,
+                           "Obrigatório" if obrigatorio else "Prioritário"])
+    for col, largura in zip("ABCDEFGH", (40, 20, 10, 16, 14, 60, 40, 13)):
         ws.column_dimensions[col].width = largura
     ws.auto_filter.ref = ws.dimensions
     saida = io.BytesIO()

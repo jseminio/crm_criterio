@@ -39,6 +39,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload
 
+from crm.relatorios.cliente_e_cnpj import EmpresasDosClientes
 from crm.acesso.auditoria import usuario_atual
 from crm.api import integralidade, sucesso
 from crm.api.classificacao import parametros_vigentes
@@ -559,7 +560,8 @@ def roteador_de_kpis(obter_sessao: Callable[[], Iterator[Session]]) -> APIRouter
         registros = [r for r in integralidade.por_registro(integralidade.calcular(sessao).campos)
                      if corte is None or r.corte == corte]
         nome = f"pendencias-de-cadastro{'-' + corte.lower() if corte else ''}-{date.today():%Y%m%d}.xlsx"
-        return Response(integralidade.planilha(registros),
+        empresas = EmpresasDosClientes(sessao, [r.grupo_id for r in registros], [r.empresa_id for r in registros])
+        return Response(integralidade.planilha(registros, empresas),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": f'attachment; filename="{nome}"'})
 

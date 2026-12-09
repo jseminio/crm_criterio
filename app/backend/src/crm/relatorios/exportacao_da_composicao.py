@@ -34,7 +34,12 @@ from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas as canvas_pdf
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-__all__ = ["ComposicaoExportada", "TabelaExportada", "gerar_pdf", "gerar_planilha", "interpretar", "nome_do_arquivo"]
+from crm.relatorios.cliente_e_cnpj import COLUNA_CLIENTE, COLUNA_CNPJ, EmpresasDosClientes
+
+__all__ = [
+    "ComposicaoExportada", "TabelaExportada", "acrescentar_cliente_e_cnpj", "gerar_pdf", "gerar_planilha", "interpretar",
+    "nome_do_arquivo",
+]
 
 LIMITE_DE_TEXTO = 2000
 LIMITE_DE_LINHAS = 10000
@@ -52,6 +57,8 @@ class TabelaExportada(BaseModel):
     cabecalho: list[str] = Field(default_factory=list, max_length=40)
     linhas: list[list[str]] = Field(default_factory=list, max_length=LIMITE_DE_LINHAS)
     rodape: list[list[str]] = Field(default_factory=list, max_length=20)
+    grupos: list[int | None] = Field(default_factory=list, max_length=LIMITE_DE_LINHAS)
+    """O cliente (grupo) de cada linha, na ordem de `linhas`, quando a tela sabe: vira Cliente e CNPJ no arquivo."""
 
 
 class ComposicaoExportada(BaseModel):
@@ -121,6 +128,34 @@ def _carimbo(quando: datetime, quem: str | None) -> str:
 
 def _largura_de_colunas(tabelas: list[TabelaExportada]) -> int:
     return max([len(t.cabecalho) for t in tabelas] + [len(l) for t in tabelas for l in [*t.linhas, *t.rodape]] + [1])
+
+
+# --- Cliente e CNPJ (09/12/2026) ----------------------------------------------------------------
+
+def acrescentar_cliente_e_cnpj(c: ComposicaoExportada, empresas: EmpresasDosClientes) -> ComposicaoExportada:
+    """Cliente (razão social) e CNPJ no começo de cada tabela que tem linhas de cliente; a linha de um cliente com
+    vários CNPJs se repete uma vez por CNPJ (`crm.relatorios.cliente_e_cnpj`). O total fica como a tela mostra."""
+    tabelas: list[TabelaExportada] = []
+    repetiu = False
+    for t in c.tabelas:
+        if not any(g is not None for g in t.grupos):
+            tabelas.append(t)
+            continue
+        linhas: list[list[str]] = []
+        for n, linha in enumerate(t.linhas):
+            grupo = t.grupos[n] if n < len(t.grupos) else None
+            pares = empresas.do_grupo(grupo)
+            repetiu = repetiu or len(pares) > 1
+            linhas += [[razao, cnpj, *linha] for razao, cnpj in pares]
+        tabelas.append(t.model_copy(update={
+            "cabecalho": [COLUNA_CLIENTE, COLUNA_CNPJ, *t.cabecalho] if t.cabecalho else [],
+            "linhas": linhas, "rodape": [["", "", *r] for r in t.rodape], "grupos": [],
+        }))
+    textos = c.textos
+    if repetiu:
+        textos = [*textos, "Cliente com mais de um CNPJ aparece numa linha por CNPJ, com os mesmos valores: somar a "
+                           "coluna conta o cliente mais de uma vez. O total é o da tela."]
+    return c.model_copy(update={"tabelas": tabelas, "textos": textos})
 
 
 # --- Excel ---------------------------------------------------------------------------------------

@@ -123,6 +123,13 @@ class TestScript:
         assert "O banco do CRM não respondeu" in capsys.readouterr().err
         assert not (tmp_path / "contexto.md").exists()
 
+    def test_no_container_sem_git_grava_onde_pedir(self, script, monkeypatch, tmp_path, capsys):
+        """No servidor a pasta do código fica em /app e a "raiz" calculada é a /: sem .git, não é repositório."""
+        monkeypatch.setattr(script, "REPO", tmp_path)
+        monkeypatch.setenv("CRM_DATABASE_URL", "postgresql+psycopg://crm@127.0.0.1:1/crm?connect_timeout=2")
+        assert script.main([str(tmp_path / "saida" / "contexto.md")]) == 2
+        assert "O banco do CRM não respondeu" in capsys.readouterr().err  # passou da trava do repositório
+
     def test_recusa_gravar_dentro_do_repositorio(self, script, capsys):
         assert script.main([str(REPO / "contexto.md")]) == 2
         assert "fora do repositório" in capsys.readouterr().err

@@ -45,7 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
 
     saida = a.saida.resolve()
-    if saida == REPO or REPO in saida.parents:
+    # Só é repositório onde há .git: no container do servidor, a "raiz" calculada é a / do sistema.
+    if (REPO / ".git").exists() and (saida == REPO or REPO in saida.parents):
         print("✗ Grave fora do repositório: o arquivo traz números de clientes.", file=sys.stderr)
         return 2
     try:

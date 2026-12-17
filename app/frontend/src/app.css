@@ -1791,6 +1791,15 @@ fieldset.lacuna-prioritaria { border: 2px dashed var(--espera); padding: var(--e
 .comparar-diferente td { background: var(--surface-sunken); }
 .comparar-diferente td:first-child { font-weight: 600; }
 .comparar-escolha { display: inline-flex; flex-wrap: wrap; gap: var(--e2); }
+/* Contexto para o planejamento estratégico (17/12/2026), no topo da Inteligência de Conversão. */
+.contexto-estrategico { display: grid; gap: var(--e3); margin-bottom: var(--e5); }
+.contexto-estrategico .campo-ajuda { margin: 0; }
+.contexto-estrategico-titulo { margin: 0; font-size: 18px; }
+.contexto-estrategico-campos { display: flex; gap: var(--e4); flex-wrap: wrap; align-items: flex-end; }
+.contexto-estrategico-nomes { display: flex; gap: var(--e2); align-items: center; padding-bottom: var(--e2); }
+.contexto-estrategico-botao { margin-left: auto; }
+@media (max-width: 640px) { .contexto-estrategico-botao { margin-left: 0; width: 100%; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

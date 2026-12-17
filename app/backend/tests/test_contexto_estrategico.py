@@ -8,12 +8,16 @@ from decimal import Decimal as D
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
+
+from crm.acesso.entrada import ConfiguracaoDeEntrada
+from crm.api.app import criar_app
 
 from crm import configuracao
 from crm.contexto_estrategico import Opcoes, gerar, meses_do_periodo
 from crm.db.modelos import (
-    ClassificacaoDoGrupo, Contrato, FollowUpDeParceiro, GrupoEconomico, Lead, Oportunidade, Parceiro,
+    ClassificacaoDoGrupo, Contrato, FollowUpDeParceiro, GrupoEconomico, Lead, Oportunidade, Parceiro, Perfil, Usuario,
 )
 from crm.domain.listas import (
     LinhaServico, MotivoRecusa, ResultadoDoFollowUp, Situacao, SituacaoContrato, SituacaoGrupo, TipoCanal,
@@ -116,3 +120,64 @@ class TestScript:
     def test_recusa_gravar_dentro_do_repositorio(self, script, capsys):
         assert script.main([str(REPO / "contexto.md")]) == 2
         assert "fora do repositório" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ o botão da Inteligência de Conversão
+CONFIG = ConfiguracaoDeEntrada("t", "c", frozenset({"eduardo@grupocriterio.com.br"}))
+ADMIN = {"Authorization": "Bearer eduardo@grupocriterio.com.br|Eduardo Luiz"}
+KARINE = {"Authorization": "Bearer karine@grupocriterio.com.br|Karine N"}
+
+
+def _validar(token: str) -> dict:
+    email, nome = token.split("|", 1)
+    return {"preferred_username": email, "name": nome}
+
+
+@pytest.fixture
+def com_login(engine, base):
+    with Session(engine) as s:
+        s.add(Perfil(nome="Administrador", administrador=True, permissoes=[]))
+        comercial = Perfil(nome="Comercial", permissoes=["funil.ver", "configuracoes.metas"])
+        s.add(comercial)
+        s.flush()
+        s.add(Usuario(email="karine@grupocriterio.com.br", perfil_id=comercial.id))
+        s.commit()
+    f = sessionmaker(bind=engine, expire_on_commit=False, future=True)
+    with TestClient(criar_app(f, entrada=CONFIG, validar_token=_validar)) as c:
+        yield c
+    configuracao.registrar_fabrica(None)
+
+
+class TestBotao:
+    def test_o_administrador_baixa_o_markdown(self, com_login):
+        r = com_login.get("/api/inteligencia/contexto-estrategico", params={"ate": "2026-12"}, headers=ADMIN)
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"].startswith("text/markdown")
+        assert 'filename="contexto-crm-2026-ate-2026-12.md"' in r.headers["content-disposition"]
+        texto = r.text
+        assert "## 4. KPIs da liderança" in texto and "MRR novo no mês" in texto
+        assert "Não deu para calcular" not in texto and "Secreto" not in texto
+        assert "| mar/26 | 0 | 0 | 1 | R$ 31.200,00 | R$ 2.600,00 | 0 |" in texto
+
+    def test_com_nomes_e_outro_ano(self, com_login):
+        r = com_login.get("/api/inteligencia/contexto-estrategico",
+                          params={"ate": "2026-03", "ano": 2026, "com_nomes": "true"}, headers=ADMIN)
+        assert r.status_code == 200 and "Cliente Secreto SA" in r.text and "mar/26" in r.text and "abr/26" not in r.text
+        assert "-com-nomes.md" in r.headers["content-disposition"]
+
+    def test_o_crm_continua_de_pe_depois(self, com_login):
+        """O gerador usa o CRM no ar, sem montar outro: a configuração da tela segue registrada."""
+        com_login.get("/api/inteligencia/contexto-estrategico", params={"ate": "2026-12"}, headers=ADMIN)
+        assert configuracao._fabrica is not None
+        assert com_login.get("/api/configuracoes/integracoes", headers=ADMIN).status_code == 200
+
+    def test_so_o_administrador(self, com_login):
+        r = com_login.get("/api/inteligencia/contexto-estrategico", params={"ate": "2026-12"}, headers=KARINE)
+        assert r.status_code == 403
+
+    def test_sem_login_recusa(self, com_login):
+        assert com_login.get("/api/inteligencia/contexto-estrategico", params={"ate": "2026-12"}).status_code == 401
+
+    @pytest.mark.parametrize("params", [{"ate": "2026-13"}, {"ate": "2026-12", "ano": 2027}, {}])
+    def test_periodo_invalido(self, com_login, params):
+        assert com_login.get("/api/inteligencia/contexto-estrategico", params=params, headers=ADMIN).status_code == 422

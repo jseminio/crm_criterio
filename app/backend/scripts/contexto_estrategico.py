@@ -22,6 +22,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 REPO = RAIZ.parent.parent
 sys.path.insert(0, str(RAIZ / "src"))
 
+import sqlalchemy as sa  # noqa: E402
+from sqlalchemy.exc import OperationalError  # noqa: E402
+
 from crm import configuracao  # noqa: E402
 from crm.contexto_estrategico import Opcoes, gerar  # noqa: E402
 from crm.db.sessao import BancoNaoConfigurado, criar_engine, criar_fabrica_de_sessao  # noqa: E402
@@ -49,6 +52,12 @@ def main(argv: list[str] | None = None) -> int:
         fabrica = criar_fabrica_de_sessao(criar_engine())
     except BancoNaoConfigurado as falha:
         print(f"✗ {falha}", file=sys.stderr)
+        return 2
+    try:
+        with fabrica() as sessao:
+            sessao.execute(sa.text("SELECT 1"))
+    except OperationalError:
+        print("✗ O banco do CRM não respondeu. Ligue o PostgreSQL e rode de novo. Nada foi gravado.", file=sys.stderr)
         return 2
     configuracao.registrar_fabrica(fabrica)
     ate = a.ate or date(hoje.year, hoje.month, 1)

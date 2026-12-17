@@ -154,6 +154,8 @@ class ResumoDoParceiro:
     """As indicações válidas do período."""
     proximo_follow_up: str | None = None
     proximo_follow_up_em: date | None = None
+    documento: str | None = None
+    """CPF ou CNPJ, só dígitos: vai no Excel de Parceiros (14/12/2026)."""
 
     @property
     def quantas(self) -> int:
@@ -188,6 +190,7 @@ def resumir(parceiro, indicacoes: list[Indicacao], periodo: Periodo, hoje: date)
         indicacoes=[o for o in indicacoes if _valida(o) and periodo.contem(o)],
         proximo_follow_up=getattr(parceiro, "proximo_follow_up", None),
         proximo_follow_up_em=getattr(parceiro, "proximo_follow_up_em", None),
+        documento=getattr(parceiro, "documento", None),
     )
 
 

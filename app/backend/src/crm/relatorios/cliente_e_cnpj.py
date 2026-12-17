@@ -36,6 +36,15 @@ def formatar_cnpj(cnpj: str | None) -> str:
     return c
 
 
+def formatar_cpf_ou_cnpj(documento: str | None) -> str:
+    """CPF de 11 dígitos → "123.456.789-01"; CNPJ como em `formatar_cnpj`; o resto sai como está (parceiro, 14/12/2026)."""
+    c = (documento or "").strip()
+    digitos = "".join(ch for ch in c if ch.isdigit())
+    if len(digitos) == 11:
+        return f"{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}"
+    return formatar_cnpj(c)
+
+
 class EmpresasDosClientes:
     """Razão social e CNPJ das empresas dos grupos pedidos, lidas uma vez do banco."""
 

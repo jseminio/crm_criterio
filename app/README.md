@@ -315,6 +315,9 @@ relatório. Vale para o Exportar da composição (Excel e PDF), o Funil (Grade),
 - O nome do grupo continua numa coluna ao lado ("Grupo no CRM", ou a coluna Cliente original da composição).
 - Na composição, a tela marca o cliente de cada linha com `data-grupo-id` (no `LinkDoGrupo`) e o servidor busca as
   empresas (`crm.relatorios.cliente_e_cnpj`).
+- **Parceiros (14/12/2026):** o Excel do Funil de Parceiros não é de cliente, então leva o **CPF/CNPJ do parceiro**
+  logo depois do nome (CPF 000.000.000-00, CNPJ 00.000.000/0000-00; em branco se o cadastro não tem). A Classificação
+  da carteira já trazia o CNPJ ("Nº CNPJs / CNPJ") e o PDF do questionário é o arquivo que o cliente mandou.
 
 ## Regimes tributários da carteira (08/12/2026)
 

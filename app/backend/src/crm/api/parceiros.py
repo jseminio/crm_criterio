@@ -28,6 +28,7 @@ from crm.db.modelos import Contrato, Empresa, FeeDeParceiro, FollowUpDeParceiro,
 from crm.domain import parceiros as regras
 from crm.domain.servicos import linha_do_servico
 from crm.carga.lacunas_contato import cnpj_valido
+from crm.relatorios.cliente_e_cnpj import formatar_cpf_ou_cnpj
 from crm.domain.listas import (
     AcordoDoParceiro,
     EtapaDoParceiro,
@@ -489,9 +490,10 @@ def _relatorio(sessao: Session, p: Parceiro, mes: str) -> RelatorioDoParceiro:
 
 
 def _planilha(resumos: list[regras.ResumoDoParceiro]) -> bytes:
-    colunas = ["Parceiro", "PF/PJ", "Nível", "Acordo", "Etapa", "Sócio", "Indicações", "Abertas", "Fechadas",
+    # CPF/CNPJ logo depois do nome, como Cliente e CNPJ nos outros relatórios (Karine, 14/12/2026).
+    colunas = ["Parceiro", "CPF/CNPJ", "PF/PJ", "Nível", "Acordo", "Etapa", "Sócio", "Indicações", "Abertas", "Fechadas",
                "MRR originado", "Pontual", "Próximo follow-up", "Data do follow-up"]
-    larguras = [30, 7, 13, 20, 13, 14, 11, 9, 9, 15, 13, 36, 14]
+    larguras = [30, 20, 7, 13, 20, 13, 14, 11, 9, 9, 15, 13, 36, 14]
     wb = Workbook()
     ws = wb.active
     ws.title = "Parceiros"
@@ -501,15 +503,16 @@ def _planilha(resumos: list[regras.ResumoDoParceiro]) -> bytes:
         c.fill = PatternFill("solid", fgColor="F2F2F2")
         ws.column_dimensions[c.column_letter].width = larguras[col - 1]
     for n, r in enumerate(resumos, start=2):
-        for col, valor in enumerate((r.nome, r.tipo_pessoa, r.nivel, r.acordo, r.etapa.value, r.socio_responsavel,
-                                     r.quantas, r.abertas, r.fechadas), start=1):
+        for col, valor in enumerate((r.nome, formatar_cpf_ou_cnpj(r.documento) or None, r.tipo_pessoa, r.nivel,
+                                     r.acordo, r.etapa.value, r.socio_responsavel, r.quantas, r.abertas, r.fechadas),
+                                    start=1):
             ws.cell(row=n, column=col, value=valor)
-        for col, valor in ((10, r.mrr), (11, r.pontual)):
+        for col, valor in ((11, r.mrr), (12, r.pontual)):
             ws.cell(row=n, column=col, value=float(valor)).number_format = "R$ #,##0.00"
-        ws.cell(row=n, column=12, value=r.proximo_follow_up)
-        ws.cell(row=n, column=13, value=r.proximo_follow_up_em).number_format = "DD/MM/YYYY"
+        ws.cell(row=n, column=13, value=r.proximo_follow_up)
+        ws.cell(row=n, column=14, value=r.proximo_follow_up_em).number_format = "DD/MM/YYYY"
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = f"A1:M{max(len(resumos) + 1, 1)}"
+    ws.auto_filter.ref = f"A1:N{max(len(resumos) + 1, 1)}"
     saida = io.BytesIO()
     wb.save(saida)
     return saida.getvalue()

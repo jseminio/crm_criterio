@@ -16,6 +16,27 @@ e o rascunho da abordagem — e nada sai sem a aprovação de Eduardo. Desde
 a etapa de lead voltou, as conversas são registradas e o painel mede o
 resultado (ver "SDR de IA", abaixo).
 
+## Contexto do CRM para o planejamento estratégico, em Markdown (17/12/2026)
+
+Pedido de Eduardo: um arquivo só, para levar a outra IA e montar o planejamento estratégico com tudo o que o CRM
+registra. `scripts/contexto_estrategico.py <arquivo.md> [--ano 2026] [--ate 2026-12] [--com-nomes]`
+(`crm.contexto_estrategico`).
+
+- **O que traz:** o catálogo de serviços (C1 e C2), as metas, o plano de MRR (prazo, premissas, cenários, motores e o
+  realizado mês a mês), os KPIs da liderança mês a mês com a regra de cada um, o funil comercial (originadas,
+  enviadas, aceitas e o valor, por mês; por origem, serviço, linha e captador; motivos de perda; propostas em
+  aberto), as quatro fases mês a mês com o gargalo, os leads por mês e origem, o painel do SDR de IA mês a mês, a
+  carteira (situação dos grupos, classificação A/B/C, eixos de ação, alertas de churn, contratos que começaram e
+  terminaram) e o funil de parceiros (indicadores, por nível, etapa e acordo, follow-ups por mês). No fim, o que
+  falta registrar, para a IA saber onde o dado é incompleto.
+- **Os números são os das telas:** o que a tela calcula é pedido às rotas do próprio CRM, dentro do processo (sem rede
+  e sem login); o resto são contagens no banco, com a regra escrita ao lado de cada tabela. Uma parte que falha não
+  derruba o arquivo: ela diz que não deu para calcular.
+- **Sem nome de cliente nem de parceiro por padrão.** `--com-nomes` acrescenta os 30 maiores clientes e os parceiros
+  um a um. O arquivo traz números de clientes: o script recusa gravar dentro do repositório. Não grava nada no banco.
+- Roda onde está o banco: no Mac (`~/.venvs/criterio-crm/bin/python scripts/contexto_estrategico.py
+  ~/Desktop/contexto-crm.md`, de dentro de `app/backend`) ou no terminal do serviço `crmcs-api` no Coolify.
+
 ## Formulário do site entrando como lead (15/11/2026) — aguardando OK de Eduardo
 
 Pedido de Eduardo em 15/11/2026: os contatos do simulador da landing page "Reforma Tributária para empresas de

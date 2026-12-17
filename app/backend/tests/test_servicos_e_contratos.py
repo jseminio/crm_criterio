@@ -70,7 +70,9 @@ def test_padrao_e_validacao_por_tipo():
 
 def test_tabela_lista_o_catalogo_com_tipo_parcelas_modelo_e_reajuste(cliente):
     linhas = {l["servico"]: l for l in cliente.get("/api/servicos/contratos", headers=ADMIN).json()}
-    assert len(linhas) == 12
+    assert len(linhas) == 13
+    completo = linhas["BPO Contábil, Fiscal, Dep. Pessoal e Financeiro"]
+    assert (completo["tipo"], completo["parcelas"], completo["modelo"]) == ("Recorrente", 13, "Recorrente padrão")
     assert "CFO as a Service" not in linhas and "BPO Plus" not in linhas  # esperam a Descoberta do Cliente
     bpo = linhas["BPO Financeiro"]
     assert (bpo["tipo"], bpo["parcelas"], bpo["modelo"], bpo["reajuste"]) == ("Recorrente", 13, "Recorrente padrão", "IPCA em julho")

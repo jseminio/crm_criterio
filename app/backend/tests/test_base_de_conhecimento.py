@@ -257,7 +257,7 @@ class TestCodigo:
 
     def test_sugestao_conta_a_carga_mesmo_antes_de_trazer(self, cliente):
         proximos = cliente.get("/api/sdr/base").json()["proximos_codigos"]
-        assert (proximos["Regras de atuação"], proximos["Serviços"], proximos["Objeções"]) == ("P13", "S13", "O1")
+        assert (proximos["Regras de atuação"], proximos["Serviços"], proximos["Objeções"]) == ("P13", "S14", "O1")
 
     def test_ficha_nova_com_codigo_normalizado(self, cliente):
         f = nova(cliente, bloco="Objeções", codigo=" o2 ")
@@ -306,3 +306,15 @@ class TestCodigo:
         aprovar(cliente, f["id"])
         e = cliente.patch(f"/api/sdr/base/fichas/{f['id']}", json={"codigo": "F9"}).json()
         assert (e["situacao"], e["codigo"]) == ("Aprovada", "F9")
+
+
+def test_servico_novo_no_meio_da_lista_nao_renumera_as_fichas_ja_gravadas():
+    """O pacote completo entrou em 3º no catálogo (17/12/2026) com a ficha S13: as de antes ficam onde estavam."""
+    from crm.domain.base_de_conhecimento import FICHAS_INICIAIS, BlocoDaBase
+    codigos = {f.servico: f.codigo for f in FICHAS_INICIAIS if f.bloco is BlocoDaBase.SERVICOS}
+    antes = ("BPO Contábil, Fiscal e Dep. Pessoal", "BPO Contábil e Fiscal", "Dep. Pessoal", "BPO Financeiro",
+             "Endereço Fiscal", "Representante Legal", "Consultoria", "Legalização Empresarial", "Auditoria", "FSCP",
+             "DIRPF", "Perícia")
+    assert {nome: codigos[nome] for nome in antes} == {nome: f"S{i:02d}" for i, nome in enumerate(antes, start=1)}
+    assert codigos["BPO Contábil, Fiscal, Dep. Pessoal e Financeiro"] == "S13"
+    assert len(set(codigos.values())) == len(codigos) == 13

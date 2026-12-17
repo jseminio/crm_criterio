@@ -1875,7 +1875,7 @@ recorrente**, e a linha sai do serviço, no passado e daqui para frente.
 
 | Serviço | Linha |
 |---|---|
-| BPO Contábil, Fiscal e Dep. Pessoal · BPO Contábil e Fiscal · Dep. Pessoal · BPO Financeiro · Endereço Fiscal · Representante Legal | C1 (recorrente) |
+| BPO Contábil, Fiscal e Dep. Pessoal · BPO Contábil e Fiscal · BPO Contábil, Fiscal, Dep. Pessoal e Financeiro (17/12/2026; ficha S13 na base do SDR) · Dep. Pessoal · BPO Financeiro · Endereço Fiscal · Representante Legal | C1 (recorrente) |
 | Consultoria · Legalização Empresarial · Auditoria · FSCP (Finance Statement Closing Procedure) | C2 (não recorrente) |
 
 - **Fonte única:** `crm/domain/servicos.py`. `GET /api/servicos` entrega o catálogo à tela e,

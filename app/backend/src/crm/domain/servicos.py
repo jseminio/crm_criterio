@@ -68,6 +68,9 @@ class Servico:
     meses_no_ano: int | None = None
     """Quantas mensalidades o ano tem (Eduardo, 03/10/2026): contábil e DP cobram 13 (o 13º
     honorário), financeiro cobra 12. O preço anual é mensal × isso e não se digita."""
+    ficha_na_base: str | None = None
+    """Código fixo da ficha na base do SDR (17/12/2026). Vazio: S01, S02… pela posição, contando só os serviços sem
+    código fixo. Serviço novo no meio da lista leva código próprio, para não renumerar as fichas já gravadas."""
 
 
 _DOCS = Pergunta("Documentos fiscais por mês (emitidas + recebidas)", "documentos_fiscais_mes")
@@ -100,6 +103,20 @@ CATALOGO: tuple[Servico, ...] = (
         ("MEI", "Porte abaixo do mínimo"),
         BPO,
         meses_no_ano=13,
+    ),
+    Servico(
+        "BPO Contábil, Fiscal, Dep. Pessoal e Financeiro", C1,
+        "Empresa que quer tirar a contabilidade, o fiscal, a folha e o financeiro (contas a pagar, contas a receber e "
+        "conciliação) de dentro de casa, com um fornecedor só, e ganhar tempo para cuidar do negócio.",
+        (_DOCS, _LANC, _CLT, _ADM,
+         Pergunta("Pagamentos por mês", "pagamentos_mes"),
+         Pergunta("Contas bancárias", "contas_bancarias"),
+         Pergunta("Conciliações de cartão por mês", "conciliacoes_cartao_mes"),
+         _CNPJ, _REGIME),
+        ("MEI", "Porte abaixo do mínimo", "Não quer o financeiro: é BPO Contábil, Fiscal e Dep. Pessoal"),
+        BPO,
+        meses_no_ano=13,  # o pacote completo, como os outros BPOs, em 13 parcelas
+        ficha_na_base="S13",  # 3º da lista (Karine, 17/12/2026), mas S13 na base: as fichas já gravadas não mudam
     ),
     Servico(
         "Dep. Pessoal", C1,
@@ -247,6 +264,7 @@ CATALOGO: tuple[Servico, ...] = (
         (),
         CONSULTORIA,
     ),
+
 )
 
 

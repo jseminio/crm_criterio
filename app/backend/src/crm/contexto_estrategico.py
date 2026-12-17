@@ -32,7 +32,7 @@ from crm.db.modelos import (
 from crm.domain.listas import Situacao
 from crm.domain.servicos import CATALOGO, linha_do_servico
 
-__all__ = ["Opcoes", "gerar", "meses_do_periodo"]
+__all__ = ["Opcoes", "Rotas", "gerar", "meses_do_periodo", "montar"]
 
 MESES = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
@@ -98,18 +98,20 @@ def _texto(v: Any) -> str:
 
 
 # ------------------------------------------------------------------ as rotas do CRM, dentro do processo
-class _Rotas:
-    """Chama as rotas GET do CRM sem rede: a mesma conta das telas, na mesma versão do código."""
+class Rotas:
+    """Chama as rotas GET do CRM sem rede: a mesma conta das telas, na mesma versão do código. No botão da tela,
+    é o próprio CRM no ar, com o login de quem pediu (`cabecalhos`); no script, um CRM montado só para isso."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: Any, cabecalhos: list[tuple[bytes, bytes]] | None = None) -> None:
         self.app = app
+        self.cabecalhos = cabecalhos or []
 
     async def get(self, caminho: str, **params: Any) -> Any:
         partes: dict[str, Any] = {k: v for k, v in params.items() if v is not None}
         escopo = {
             "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http",
             "path": caminho, "raw_path": caminho.encode(), "query_string": urlencode(partes, doseq=True).encode(),
-            "root_path": "", "headers": [(b"host", b"localhost")], "client": ("127.0.0.1", 0),
+            "root_path": "", "headers": [(b"host", b"localhost"), *self.cabecalhos], "client": ("127.0.0.1", 0),
             "server": ("localhost", 80),
         }
         corpo: list[bytes] = []
@@ -130,13 +132,6 @@ class _Rotas:
         return json.loads(b"".join(corpo) or b"null")
 
 
-async def _com_rotas(fabrica: sessionmaker[Session], trabalho: Callable[[_Rotas], Any]) -> Any:
-    from crm.api.app import criar_app
-
-    # Com a fábrica passada: sem login (a máquina do CRM) e sem os laços automáticos.
-    app = criar_app(fabrica)
-    async with app.router.lifespan_context(app):
-        return await trabalho(_Rotas(app))
 
 
 # ------------------------------------------------------------------ as seções
@@ -146,7 +141,7 @@ class _Dados:
     """O que as rotas devolveram, pela chave da seção; uma exceção no lugar quando a rota falhou."""
 
 
-async def _ler_rotas(r: _Rotas, o: Opcoes) -> _Dados:
+async def _ler_rotas(r: Rotas, o: Opcoes) -> _Dados:
     meses = meses_do_periodo(o.ano, o.ate)
     dados: dict[str, Any] = {}
 
@@ -554,20 +549,41 @@ def _faltas(faltas: list[str]) -> list[str]:
             *([f"- {f}" for f in unicas] or ["- Os KPIs do último mês não apontaram falta de registro."]), ""]
 
 
-def gerar(fabrica: sessionmaker[Session], opcoes: Opcoes) -> str:
-    """O Markdown inteiro. Não grava nada no banco."""
-    dados = asyncio.run(_com_rotas(fabrica, lambda r: _ler_rotas(r, opcoes)))
+def _escrever(sessao: Session, dados: _Dados, opcoes: Opcoes) -> str:
     partes = [*_cabecalho(opcoes), *_negocio(), *_metas(dados), *_plano(dados)]
     kpis, faltas = _kpis(dados, opcoes)
     partes += kpis
-    with fabrica() as sessao:
-        for secao in (lambda: _funil(sessao, opcoes), lambda: _propostas(dados), lambda: _fases(dados, opcoes),
-                      lambda: _leads_e_sdr(sessao, dados, opcoes), lambda: _carteira(sessao, opcoes),
-                      lambda: _clientes(sessao, opcoes), lambda: _parceiros(sessao, dados, opcoes)):
-            try:
-                partes += secao()
-            except Exception as falha:  # noqa: BLE001 — a seção diz que falhou; o arquivo sai
-                sessao.rollback()
-                partes += [f"_Uma parte não pôde ser calculada ({type(falha).__name__})._", ""]
+    for secao in (lambda: _funil(sessao, opcoes), lambda: _propostas(dados), lambda: _fases(dados, opcoes),
+                  lambda: _leads_e_sdr(sessao, dados, opcoes), lambda: _carteira(sessao, opcoes),
+                  lambda: _clientes(sessao, opcoes), lambda: _parceiros(sessao, dados, opcoes)):
+        try:
+            partes += secao()
+        except Exception as falha:  # noqa: BLE001 — a seção diz que falhou; o arquivo sai
+            sessao.rollback()
+            partes += [f"_Uma parte não pôde ser calculada ({type(falha).__name__})._", ""]
     partes += _faltas(faltas)
     return "\n".join(partes).rstrip() + "\n"
+
+
+async def montar(rotas: Rotas, fabrica: Callable[[], Session], opcoes: Opcoes) -> str:
+    """O Markdown inteiro, com as rotas de um CRM já no ar. Não grava nada no banco."""
+    dados = await _ler_rotas(rotas, opcoes)
+
+    def escrever() -> str:
+        with fabrica() as sessao:
+            return _escrever(sessao, dados, opcoes)
+
+    return await asyncio.to_thread(escrever)
+
+
+def gerar(fabrica: sessionmaker[Session], opcoes: Opcoes) -> str:
+    """Para o script: monta um CRM só para isto (sem login e sem os laços automáticos) e devolve o Markdown.
+    **Não use dentro do CRM no ar:** ao terminar, este CRM desliga a configuração da tela; lá, use `montar`."""
+    from crm.api.app import criar_app
+
+    async def trabalho() -> str:
+        app = criar_app(fabrica)
+        async with app.router.lifespan_context(app):
+            return await montar(Rotas(app), fabrica, opcoes)
+
+    return asyncio.run(trabalho())

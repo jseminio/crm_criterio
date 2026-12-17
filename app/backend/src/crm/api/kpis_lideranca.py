@@ -29,13 +29,14 @@ from __future__ import annotations
 
 import calendar
 from collections.abc import Callable, Iterator
+from contextlib import nullcontext
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 from statistics import median
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload
 
@@ -43,6 +44,7 @@ from crm.relatorios.cliente_e_cnpj import EmpresasDosClientes
 from crm.acesso.auditoria import usuario_atual
 from crm.api import integralidade, sucesso
 from crm.api.classificacao import parametros_vigentes
+from crm.contexto_estrategico import Opcoes, Rotas, montar
 from crm.db.modelos import Contrato, GrupoEconomico, Oportunidade
 from crm.domain import mrr as regras_de_mrr
 from crm.domain.eventos_de_contrato import encerramento_vigente, saida_vigente
@@ -563,6 +565,32 @@ def roteador_de_kpis(obter_sessao: Callable[[], Iterator[Session]]) -> APIRouter
         empresas = EmpresasDosClientes(sessao, [r.grupo_id for r in registros], [r.empresa_id for r in registros])
         return Response(integralidade.planilha(registros, empresas),
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="{nome}"'})
+
+    @r.get("/api/inteligencia/contexto-estrategico")
+    async def contexto_estrategico(
+        request: Request,
+        ate: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+        ano: int | None = Query(default=None, ge=2000, le=2100),
+        com_nomes: bool = False,
+        sessao: Session = Depends(obter_sessao, scope="function"),
+    ) -> Response:
+        """O contexto do CRM para o planejamento estratégico, em Markdown (amostra aprovada em 17/12/2026). Só o
+        Administrador, como os KPIs. Os números vêm das rotas deste mesmo CRM, chamadas por dentro com o login de
+        quem pediu (`crm.contexto_estrategico.montar`)."""
+        u = usuario_atual.get()
+        if u is not None and not u.administrador:
+            raise HTTPException(403, "o contexto para o planejamento é só do Administrador")
+        ultimo = date(int(ate[:4]), int(ate[5:]), 1)
+        ano = ano or ultimo.year
+        if ano > ultimo.year:
+            raise HTTPException(422, "o ano vem antes do último mês")
+        autorizacao = request.headers.get("authorization")
+        rotas = Rotas(request.app, [(b"authorization", autorizacao.encode())] if autorizacao else [])
+        texto = await montar(rotas, lambda: nullcontext(sessao),
+                             Opcoes(ano=ano, ate=ultimo, hoje=date.today(), com_nomes=com_nomes))
+        nome = f"contexto-crm-{ano}-ate-{ate}{'-com-nomes' if com_nomes else ''}.md"
+        return Response(texto, media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{nome}"'})
 
     return r

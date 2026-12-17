@@ -16,6 +16,7 @@ import type {
 import { CampoDeValor } from "../componentes/CampoDeValor";
 import { PropostasEmAberto } from "../componentes/PropostasEmAberto";
 import { KpisDaLideranca } from "../componentes/KpisDaLideranca";
+import { ContextoEstrategico } from "../componentes/ContextoEstrategico";
 import { BotaoDeComposicao, Explicavel } from "../componentes/Indicador";
 import { ComposicaoDoFunil } from "../componentes/ComposicaoDoFunil";
 import { Carregando, Erro } from "../componentes/estados";
@@ -677,7 +678,8 @@ export function InteligenciaDeConversao() {
 
   return (
     <div className="plano">
-      {/* KPIs da liderança (09/10/2026): só o Administrador. */}
+      {/* Contexto para o planejamento estratégico (17/12/2026) e KPIs da liderança (09/10/2026): só o Administrador. */}
+      {eu.administrador && <ContextoEstrategico />}
       {eu.administrador && <KpisDaLideranca />}
       {/* Propostas em aberto · visão gerencial (14/10/2026), para a war room. */}
       <PropostasEmAberto />

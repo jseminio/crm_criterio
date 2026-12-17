@@ -34,7 +34,13 @@ registra. `scripts/contexto_estrategico.py <arquivo.md> [--ano 2026] [--ate 2026
   derruba o arquivo: ela diz que não deu para calcular.
 - **Sem nome de cliente nem de parceiro por padrão.** `--com-nomes` acrescenta os 30 maiores clientes e os parceiros
   um a um. O arquivo traz números de clientes: o script recusa gravar dentro do repositório. Não grava nada no banco.
-- Roda onde está o banco: no Mac (`~/.venvs/criterio-crm/bin/python scripts/contexto_estrategico.py
+- **Pela tela** (amostra aprovada por Eduardo em 17/12/2026): Funil comercial › Inteligência de Conversão, bloco
+  "Contexto para o planejamento estratégico", no topo, só para o Administrador. Escolhe o ano e até que mês, marca ou
+  não "Incluir os nomes de clientes e parceiros" (desmarcado por padrão) e **Baixar Markdown**. Rota
+  `GET /api/inteligencia/contexto-estrategico?ate=AAAA-MM&ano=&com_nomes=` (`configuracoes.metas` e Administrador).
+  O arquivo é montado com as rotas do próprio CRM no ar, chamadas por dentro com o login de quem clicou: nada de um
+  segundo CRM em memória, que desligaria a configuração da tela ao terminar.
+- **Pelo terminal**, onde está o banco: no Mac (`~/.venvs/criterio-crm/bin/python scripts/contexto_estrategico.py
   ~/Desktop/contexto-crm.md`, de dentro de `app/backend`) ou no terminal do serviço `crmcs-api` no Coolify.
 
 ## Formulário do site entrando como lead (15/11/2026) — aguardando OK de Eduardo

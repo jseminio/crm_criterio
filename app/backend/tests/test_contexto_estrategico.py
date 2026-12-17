@@ -117,6 +117,12 @@ class TestScript:
         import contexto_estrategico as modulo
         return modulo
 
+    def test_banco_desligado_nao_grava_nada(self, script, monkeypatch, tmp_path, capsys):
+        monkeypatch.setenv("CRM_DATABASE_URL", "postgresql+psycopg://crm@127.0.0.1:1/crm?connect_timeout=2")
+        assert script.main([str(tmp_path / "contexto.md")]) == 2
+        assert "O banco do CRM não respondeu" in capsys.readouterr().err
+        assert not (tmp_path / "contexto.md").exists()
+
     def test_recusa_gravar_dentro_do_repositorio(self, script, capsys):
         assert script.main([str(REPO / "contexto.md")]) == 2
         assert "fora do repositório" in capsys.readouterr().err

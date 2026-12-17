@@ -148,8 +148,8 @@ class TestMotivoRecusa:
 
 
 class TestCaptador:
-    @pytest.mark.parametrize("sigla", ["BO", "EL", "TC", "FS", "JC", "MO", "JS"])
-    def test_os_sete_captadores_de_2026(self, sigla):
+    @pytest.mark.parametrize("sigla", ["BO", "EL", "TC", "FS", "JC", "MO", "JS", "IP"])
+    def test_os_captadores_de_2026(self, sigla):  # IP (Ian Pugsley) desde 17/12/2026
         assert normalizar_captador(sigla).valor == sigla
 
     def test_an_vira_bo_por_decisao_de_eduardo(self):

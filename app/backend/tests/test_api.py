@@ -69,6 +69,7 @@ class TestListas:
         assert "Enviar proposta" in dados["situacoes"]
         assert "Sócios" in dados["tipos_de_canal"]
         assert "BO" in dados["captadores"]
+        assert "IP" in dados["captadores"]  # Ian Pugsley, 17/12/2026
 
     def test_separa_os_canais_que_ainda_nao_operam(self, cliente: TestClient):
         dados = cliente.get("/api/listas").json()

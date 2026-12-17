@@ -243,6 +243,21 @@ def test_acesso_e_nome_unico_e_exportacao(cliente):
     assert r.status_code == 200 and r.content[:2] == b"PK"
 
 
+def test_exportacao_leva_o_cpf_ou_cnpj_logo_depois_do_nome(cliente):
+    import io
+    from openpyxl import load_workbook
+    for nome, pessoa, doc in (("Escritório Fictício", "PJ", "11.222.333/0001-81"), ("Pessoa Fictícia", "PF", "52998224725"),
+                              ("Sem Documento", "PJ", None)):
+        assert cliente.post("/api/parceiros", headers=ADMIN,
+                            json={"nome": nome, "tipo_pessoa": pessoa, "documento": doc}).status_code == 201
+    ws = load_workbook(io.BytesIO(cliente.get("/api/parceiros/exportar", headers=ADMIN).content)).active
+    linhas = list(ws.iter_rows(values_only=True))
+    assert linhas[0][:3] == ("Parceiro", "CPF/CNPJ", "PF/PJ") and linhas[0][-1] == "Data do follow-up"
+    assert {l[0]: l[1] for l in linhas[1:]} == {
+        "Escritório Fictício": "11.222.333/0001-81", "Pessoa Fictícia": "529.982.247-25", "Sem Documento": None}
+    assert ws.auto_filter.ref == f"A1:N{len(linhas)}"
+
+
 # ------------------------------------------------------------------ Registrar indicação e relatório (19/10/2026)
 
 def test_registrar_indicacao_de_empresa_nova_exige_lgpd_e_cria_a_oportunidade(cliente):

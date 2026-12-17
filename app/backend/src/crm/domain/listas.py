@@ -568,7 +568,8 @@ _MOTIVO_E_SITUACAO: dict[str, Situacao] = {
 # Captadores. "AN" aparece no histórico anterior a 2026 e ninguém soube dizer
 # quem é; Eduardo determinou em 19/09/2026 que seja convertido para "BO".
 _CAPTADOR_DEPARA: dict[str, str] = {"an": "BO"}
-_CAPTADORES = {"BO", "EL", "TC", "FS", "JC", "MO", "JS"}
+# "IP" = Ian Pugsley, pedido de Karine em 17/12/2026.
+_CAPTADORES = {"BO", "EL", "TC", "FS", "JC", "MO", "JS", "IP"}
 
 
 def _converter[T](

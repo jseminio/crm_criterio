@@ -366,7 +366,10 @@ _FSCP_FIXO = "Mapeamento dos processos e controles para fechamento das informaç
 def _servicos() -> tuple[FichaInicial, ...]:
     """Uma ficha por serviço do catálogo, como rascunho: o catálogo ainda é rascunho."""
     fichas = []
-    for i, s in enumerate(CATALOGO, start=1):
+    posicao = 0
+    for s in CATALOGO:
+        if s.ficha_na_base is None:
+            posicao += 1
         para_quem = _FSCP_FIXO if s.nome == "FSCP" else s.para_quem
         texto = para_quem
         if s.fora_do_perfil:
@@ -375,7 +378,7 @@ def _servicos() -> tuple[FichaInicial, ...]:
         if s.nome == "FSCP":
             fonte += ". Texto trocado pela terminologia fixa da Critério (o catálogo diz outra coisa)"
         fichas.append(FichaInicial(
-            f"S{i:02d}", s.nome, BlocoDaBase.SERVICOS, texto, _RASCUNHO, fonte,
+            s.ficha_na_base or f"S{posicao:02d}", s.nome, BlocoDaBase.SERVICOS, texto, _RASCUNHO, fonte,
             servico=s.nome, nunca_dizer="Preço, prazo ou condição comercial.",
         ))
     return tuple(fichas)

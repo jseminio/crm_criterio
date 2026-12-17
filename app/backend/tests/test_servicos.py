@@ -24,6 +24,7 @@ class TestCatalogo:
         assert [(s.nome, s.linha) for s in CATALOGO] == [
             ("BPO Contábil, Fiscal e Dep. Pessoal", C1),
             ("BPO Contábil e Fiscal", C1),
+            ("BPO Contábil, Fiscal, Dep. Pessoal e Financeiro", C1),  # 17/12/2026, 3º da lista
             ("Dep. Pessoal", C1),
             ("BPO Financeiro", C1),
             ("Endereço Fiscal", C1),
@@ -102,7 +103,7 @@ def cliente(engine: sa.Engine) -> TestClient:
 class TestRotas:
     def test_catalogo_sem_preco_e_com_a_linha(self, cliente):
         catalogo = cliente.get("/api/servicos").json()
-        assert len(catalogo) == 12
+        assert len(catalogo) == 13
         fscp = next(s for s in catalogo if s["nome"] == "FSCP")
         assert (fscp["linha"], fscp["recorrente"], fscp["transbordo"]) == ("C2", False, "Consultoria (C2)")
         assert not any("preco" in chave for s in catalogo for chave in s)

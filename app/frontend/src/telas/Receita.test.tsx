@@ -131,10 +131,26 @@ describe("Receita (MRR)", () => {
     fireEvent.click(within(linha).getByRole("button", { name: /ver composição/i }));
     const tabela = await screen.findByRole("table", { name: "Encerramentos anunciados por motivo" });
     const cabecalho = Array.from(tabela.querySelectorAll("thead th")).map((th) => th.textContent?.replace(/[▸▾▶▼▲⇅]/g, "").trim());
-    expect(cabecalho).toEqual(["Razão Social", "CNPJ", "Grupo", "Honorário mensal", "Anúncio", "Saída efetiva", "Quem solicitou", "Motivo", "MRR"]);
+    expect(cabecalho).toEqual(["Razão Social", "CNPJ", "Grupo", "Escopo", "Honorário mensal", "Anúncio", "Saída efetiva", "Quem solicitou", "Motivo", "MRR"]);
     const celulas = Array.from(tabela.querySelectorAll("tbody tr:first-child td")).map((td) => td.textContent?.trim());
-    expect(celulas).toEqual(["Exemplo Comércio Ltda", "12.345.678/0001-90", "Grupo Exemplo", expect.stringMatching(/R\$\s*2\.400,00/),
+    expect(celulas).toEqual(["Exemplo Comércio Ltda", "12.345.678/0001-90", "Grupo Exemplo", "Contábil", expect.stringMatching(/R\$\s*2\.400,00/),
       "15/03/2026", "30/04/2026", "Cliente", "Preço", expect.stringMatching(/R\$\s*2\.600,00/)]);
+  });
+
+  it("contrato sem escopo aparece como não informado na lista de churn", async () => {
+    vi.mocked(api.mrr).mockResolvedValue(mrr({ contratos_registrados: 1 }));
+    vi.mocked(api.itensDoMovimento).mockResolvedValue({
+      de: "2026-09-01", ate: "2026-09-25", itens: [], churn_anunciado: [{
+        categoria: "churn_criterio", grupo_id: 8, grupo: "Modelo", contrato_id: 4, escopo: null, valor: "1300.00",
+        anuncio: "2026-06-01", saida: "2026-06-30", motivo: "Inadimplência", iniciativa: "Critério",
+        razao_social: "Modelo Serviços S.A.", cnpj: "98.765.432/0001-10", honorario_mensal: "1200.00",
+      }],
+    });
+    render(<Receita />);
+    const linha = (await screen.findByText("Motivos de churn")).closest("p")!;
+    fireEvent.click(within(linha).getByRole("button", { name: /ver composição/i }));
+    const tabela = await screen.findByRole("table", { name: "Encerramentos anunciados por motivo" });
+    expect(within(tabela).getByText("não informado")).toBeInTheDocument();
   });
 
   it("trocar o período refaz a consulta com o novo início", async () => {

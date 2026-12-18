@@ -818,6 +818,13 @@ precisam estar na mesma versão do banco: a prévia recusa e diz por quê. Rotas
   O **MRR**, o movimento do MRR (a linha de churn), o NRR/GRR e o plano de MRR seguem **pela saída**, para a conta do
   MRR fechar. As listas mostram "anunciou em · sai em". `mrr.saidas_anunciadas`; `GET /api/mrr/movimento` traz
   `churn_anunciado`.
+- **Lista de churn** (pedido de Eduardo em 18/12/2026): a composição de Motivos de churn (Gestão de contratos ›
+  Receita) mostra e exporta, nesta ordem, **Razão Social, CNPJ, Grupo, Honorário mensal, Anúncio, Saída efetiva,
+  Quem solicitou** (Cliente ou Critério), **Motivo e MRR**. Razão Social e CNPJ são os **da empresa do contrato
+  encerrado**; contrato sem empresa mostra as do grupo, separadas por "; ". O honorário é o preço mensal como
+  cadastrado; o MRR (× 13 ÷ 12, em bruto) fica no fim, para bater com a tela. Como a tabela já traz o CNPJ, o
+  Excel e o PDF não acrescentam outro Cliente e CNPJ no começo (`lerComposicao`: tabela com coluna CNPJ não manda
+  os grupos). Para o ano inteiro, escolha o período "Ano até hoje": a lista é pela **data do anúncio**.
 - **Churn no ano, por coorte** (decisões de Eduardo em 13/10/2026): dois cards, **Churn da base no ano** (a carteira
   de 31/12 do ano anterior) e **Churn de quem entrou em <ano>** (à parte, sinal de venda ou implantação), cada um
   com duas visões lado a lado, de 01/01 até o fim do mês: **por grupos** (os que pediram para encerrar o último

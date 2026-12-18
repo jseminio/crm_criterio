@@ -94,6 +94,7 @@ function MotivosDeChurn({ de }: { de: string }) {
                   { titulo: "Razão Social", valor: (i) => i.razao_social || i.grupo },
                   { titulo: "CNPJ", valor: (i) => i.cnpj || "—" },
                   { titulo: "Grupo", valor: (i) => i.grupo, mostrar: (i) => <LinkDoGrupo grupoId={i.grupo_id} nome={i.grupo} /> },
+                  { titulo: "Escopo", valor: (i) => i.escopo?.trim() || "não informado" },
                   { titulo: "Honorário mensal", valor: (i) => (i.honorario_mensal == null ? null : Number(i.honorario_mensal)),
                     mostrar: (i) => (i.honorario_mensal == null ? "—" : dinheiro(i.honorario_mensal)), numerico: true },
                   { titulo: "Anúncio", valor: (i) => i.anuncio, mostrar: (i) => data(i.anuncio) },

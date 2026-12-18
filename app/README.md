@@ -819,7 +819,8 @@ precisam estar na mesma versão do banco: a prévia recusa e diz por quê. Rotas
   MRR fechar. As listas mostram "anunciou em · sai em". `mrr.saidas_anunciadas`; `GET /api/mrr/movimento` traz
   `churn_anunciado`.
 - **Lista de churn** (pedido de Eduardo em 18/12/2026): a composição de Motivos de churn (Gestão de contratos ›
-  Receita) mostra e exporta, nesta ordem, **Razão Social, CNPJ, Grupo, Honorário mensal, Anúncio, Saída efetiva,
+  Receita) mostra e exporta, nesta ordem, **Razão Social, CNPJ, Grupo, Escopo** (sem escopo: "não informado")**,
+  Honorário mensal, Anúncio, Saída efetiva,
   Quem solicitou** (Cliente ou Critério), **Motivo e MRR**. Razão Social e CNPJ são os **da empresa do contrato
   encerrado**; contrato sem empresa mostra as do grupo, separadas por "; ". O honorário é o preço mensal como
   cadastrado; o MRR (× 13 ÷ 12, em bruto) fica no fim, para bater com a tela. Como a tabela já traz o CNPJ, o

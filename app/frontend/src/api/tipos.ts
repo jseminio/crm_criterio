@@ -2442,6 +2442,11 @@ export interface SaidaAnunciada {
   saida: string;
   motivo: string | null;
   iniciativa: string | null;
+  /** A empresa do contrato encerrado (18/12/2026); contrato sem empresa: as do grupo, separadas por "; ". */
+  razao_social?: string;
+  cnpj?: string;
+  /** O preço mensal do contrato como cadastrado. */
+  honorario_mensal?: string | null;
 }
 
 /** Reajuste anual de julho pelo IPCA (13/10/2026). */

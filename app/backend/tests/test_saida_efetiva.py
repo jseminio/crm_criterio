@@ -147,3 +147,36 @@ def test_kpi17_conta_o_cliente_no_mes_do_anuncio(engine, ids):
         assert churn.itens[0].detalhe == "anunciou em 05/10/2026 · sai em 04/12/2026 · no mês"
         dezembro = {k.chave: k for k in calcular(s, "2026-12", date(2026, 12, 20)).kpis}["churn"].extras
         assert dezembro["grupos_perdidos_no_mes"] == 0 and dezembro["grupos_perdidos"] == 1  # na saída, só no acumulado do ano
+
+
+def test_lista_de_churn_traz_a_empresa_do_contrato_o_honorario_e_quem_pediu(cliente, engine, ids):
+    """Lista de churn pedida por Eduardo em 18/12/2026: Razão Social e CNPJ da empresa do contrato encerrado
+    (não as outras do grupo), o honorário mensal como cadastrado e quem pediu o encerramento."""
+    from crm.db.modelos import Empresa
+
+    with Session(engine) as s:
+        a = Empresa(grupo_id=ids["grupo"], razao_social="Beta Holding SA", cnpj="11222333000181")
+        b = Empresa(grupo_id=ids["grupo"], razao_social="Beta Comércio Ltda", cnpj="12345678000190")
+        s.add_all([a, b])
+        s.flush()
+        s.get(Contrato, ids["contrato"]).empresa_id = b.id
+        sem_empresa = Contrato(grupo_id=ids["grupo"], situacao=SituacaoContrato.ATIVO, preco_mensal=D("1200"),
+                               escopo="Fiscal", data_inicio=date(2025, 1, 1), anterior_ao_crm=True)
+        s.add(sem_empresa)
+        s.commit()
+        sem_empresa_id = sem_empresa.id
+    assert _encerrar(cliente, ids["contrato"], HOJE + timedelta(days=30)).status_code == 201
+    r = cliente.post(f"/api/contratos/{sem_empresa_id}/eventos", json={
+        "tipo": "Encerramento", "data_do_evento": HOJE.isoformat(), "iniciativa": "Critério",
+        "motivo_categoria": "Inadimplência"})
+    assert r.status_code == 201, r.text
+    lista = cliente.get("/api/mrr/movimento", params={"de": HOJE.replace(day=1).isoformat()}).json()["churn_anunciado"]
+    por_contrato = {x["contrato_id"]: x for x in lista}
+    com = por_contrato[ids["contrato"]]
+    assert (com["razao_social"], com["cnpj"]) == ("Beta Comércio Ltda", "12.345.678/0001-90")
+    assert D(com["honorario_mensal"]) == D("3600") and D(com["valor"]) == D("3900.00")
+    assert com["iniciativa"] == "Cliente" and com["motivo"] == "Preço" and com["grupo"] == "Beta"
+    sem = por_contrato[sem_empresa_id]  # contrato sem empresa: as do grupo, numa linha só
+    assert sem["razao_social"] == "Beta Comércio Ltda; Beta Holding SA"
+    assert sem["cnpj"] == "12.345.678/0001-90; 11.222.333/0001-81"
+    assert sem["iniciativa"] == "Critério" and D(sem["honorario_mensal"]) == D("1200")

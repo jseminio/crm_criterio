@@ -32,6 +32,7 @@ from crm.domain.listas import SituacaoContrato
 from crm.domain import mrr as regras
 from crm.domain import parcelas as regras_de_parcelas
 from crm.domain import recebimentos as regra
+from crm.relatorios.cliente_e_cnpj import EmpresasDosClientes
 
 __all__ = ["roteador_de_recebimentos", "reconhecer"]
 
@@ -126,6 +127,11 @@ class SaidaAnunciadaResposta(BaseModel):
     saida: date
     motivo: str | None = None
     iniciativa: str | None = None
+    razao_social: str = ""
+    """A empresa do contrato encerrado (18/12/2026); contrato sem empresa: as do grupo, separadas por "; "."""
+    cnpj: str = ""
+    honorario_mensal: Decimal | None = None
+    """O preço mensal do contrato como cadastrado (sem × 13 ÷ 12 e sem passar para bruto)."""
 
 
 class MovimentoResposta(BaseModel):
@@ -384,6 +390,13 @@ def roteador_de_recebimentos(obter_sessao: Callable[[], Iterator[Session]]) -> A
         itens = regras.itens_do_movimento(contratos, de, fim, so_existentes_em=de if so_existentes else None)
         eventos = {ev.id: ev for c in registrados for ev in c.eventos}
         anunciadas = regras.saidas_anunciadas(contratos, de, fim)
+        empresas = EmpresasDosClientes(sessao, {a.grupo_id for a in anunciadas},
+                                       {por_id[a.contrato_id].empresa_id for a in anunciadas})
+
+        def empresa_do_contrato(a: regras.SaidaAnunciada) -> tuple[str, str]:
+            pares = empresas.da_linha(a.grupo_id, por_id[a.contrato_id].empresa_id)
+            return "; ".join(r for r, _ in pares if r), "; ".join(c for _, c in pares if c)
+
         nomes_anunciados = dict(sessao.execute(sa.select(GrupoEconomico.id, GrupoEconomico.nome)
                                                .where(GrupoEconomico.id.in_({a.grupo_id for a in anunciadas} or {0}))).all())
         nomes = dict(sessao.execute(sa.select(GrupoEconomico.id, GrupoEconomico.nome)
@@ -402,6 +415,8 @@ def roteador_de_recebimentos(obter_sessao: Callable[[], Iterator[Session]]) -> A
                 contrato_id=a.contrato_id, escopo=por_id[a.contrato_id].escopo, valor=a.valor, anuncio=a.anuncio, saida=a.saida,
                 motivo=(ev.motivo_categoria.value if (ev := eventos.get(a.evento_id)) and ev.motivo_categoria else None),
                 iniciativa=(ev.iniciativa.value if ev and ev.iniciativa else None),
+                razao_social=(par := empresa_do_contrato(a))[0], cnpj=par[1],
+                honorario_mensal=por_id[a.contrato_id].preco_mensal,
             )
             for a in sorted(anunciadas, key=lambda a: (a.anuncio, -a.valor))
         ])

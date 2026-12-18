@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/cliente";
 import type { Mrr } from "../api/tipos";
@@ -115,6 +115,26 @@ describe("Receita (MRR)", () => {
     render(<Receita />);
     expect(await screen.findByText(/sem preço mensal ficou de fora/)).toBeInTheDocument();
     expect(screen.getByText(/1 suspenso/)).toBeInTheDocument();
+  });
+
+  it("a lista de churn traz razão social, CNPJ, grupo, honorário, datas, quem solicitou, motivo e MRR (18/12/2026)", async () => {
+    vi.mocked(api.mrr).mockResolvedValue(mrr({ contratos_registrados: 1 }));
+    vi.mocked(api.itensDoMovimento).mockResolvedValue({
+      de: "2026-09-01", ate: "2026-09-25", itens: [], churn_anunciado: [{
+        categoria: "churn_cliente", grupo_id: 7, grupo: "Grupo Exemplo", contrato_id: 3, escopo: "Contábil", valor: "2600.00",
+        anuncio: "2026-03-15", saida: "2026-04-30", motivo: "Preço", iniciativa: "Cliente",
+        razao_social: "Exemplo Comércio Ltda", cnpj: "12.345.678/0001-90", honorario_mensal: "2400.00",
+      }],
+    });
+    render(<Receita />);
+    const linha = (await screen.findByText("Motivos de churn")).closest("p")!;
+    fireEvent.click(within(linha).getByRole("button", { name: /ver composição/i }));
+    const tabela = await screen.findByRole("table", { name: "Encerramentos anunciados por motivo" });
+    const cabecalho = Array.from(tabela.querySelectorAll("thead th")).map((th) => th.textContent?.replace(/[▸▾▶▼▲⇅]/g, "").trim());
+    expect(cabecalho).toEqual(["Razão Social", "CNPJ", "Grupo", "Honorário mensal", "Anúncio", "Saída efetiva", "Quem solicitou", "Motivo", "MRR"]);
+    const celulas = Array.from(tabela.querySelectorAll("tbody tr:first-child td")).map((td) => td.textContent?.trim());
+    expect(celulas).toEqual(["Exemplo Comércio Ltda", "12.345.678/0001-90", "Grupo Exemplo", expect.stringMatching(/R\$\s*2\.400,00/),
+      "15/03/2026", "30/04/2026", "Cliente", "Preço", expect.stringMatching(/R\$\s*2\.600,00/)]);
   });
 
   it("trocar o período refaz a consulta com o novo início", async () => {

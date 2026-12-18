@@ -75,6 +75,22 @@ describe("Exportar a composição", () => {
     expect(tabela.grupos).toEqual([7, null]);
   });
 
+  it("tabela que já traz o CNPJ não manda grupos, para não ganhar outro Cliente e CNPJ (18/12/2026)", () => {
+    const { container } = render(
+      <div className="composicao">
+        <TabelaDeComposicao<{ id: number; nome: string; cnpj: string }> linhas={[{ id: 7, nome: "Grupo Alfa", cnpj: "12.345.678/0001-90" }]}
+          chave={(l) => l.nome}
+          colunas={[
+            { titulo: "CNPJ", valor: (l) => l.cnpj },
+            { titulo: "Grupo", valor: (l) => l.nome, mostrar: (l) => <LinkDoGrupo grupoId={l.id} nome={l.nome} /> },
+          ]} />
+      </div>,
+    );
+    const [tabela] = lerComposicao(container.querySelector(".composicao")!).tabelas;
+    expect(tabela.cabecalho).toEqual(["CNPJ", "Grupo"]);
+    expect(tabela.grupos).toBeUndefined();
+  });
+
   it("tabela sem cliente não manda grupos", () => {
     const painel = abrir();
     expect(lerComposicao(painel.querySelector(".composicao")!).tabelas[0].grupos).toBeUndefined();

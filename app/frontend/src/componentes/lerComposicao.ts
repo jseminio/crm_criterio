@@ -69,7 +69,9 @@ export function lerTabela(tabela: HTMLTableElement, titulo?: string | null): Tab
   }
   for (const tr of filhasDe(tabela.tFoot)) rodape.push(linhaDaTabela(tr));
   const tabelaLida: TabelaExportada = { titulo: titulo || tabela.getAttribute("aria-label") || null, cabecalho, linhas, rodape };
-  if (grupos.some((g) => g !== null)) tabelaLida.grupos = grupos;
+  // A tabela que já traz o CNPJ da linha (a lista de churn, 18/12/2026) não ganha outro Cliente e CNPJ na exportação.
+  const jaTemCnpj = cabecalho.some((c) => c.trim().toUpperCase() === "CNPJ");
+  if (!jaTemCnpj && grupos.some((g) => g !== null)) tabelaLida.grupos = grupos;
   return tabelaLida;
 }
 

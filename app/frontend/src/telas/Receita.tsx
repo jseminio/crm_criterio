@@ -91,11 +91,14 @@ function MotivosDeChurn({ de }: { de: string }) {
             conteudo: () => (
               <TabelaDeComposicao rotulo="Encerramentos anunciados por motivo" linhas={saidas} chave={(i, n) => `${i.contrato_id}-${n}`}
                 colunas={[
-                  { titulo: "Cliente", valor: (i) => i.grupo, mostrar: (i) => <LinkDoGrupo grupoId={i.grupo_id} nome={i.grupo} /> },
-                  { titulo: "Contrato", valor: (i) => i.escopo ?? `Contrato ${i.contrato_id}` },
-                  { titulo: "Anunciou", valor: (i) => i.anuncio, mostrar: (i) => data(i.anuncio) },
-                  { titulo: "Sai em", valor: (i) => i.saida, mostrar: (i) => data(i.saida) },
-                  { titulo: "Quem decidiu", valor: (i) => i.iniciativa },
+                  { titulo: "Razão Social", valor: (i) => i.razao_social || i.grupo },
+                  { titulo: "CNPJ", valor: (i) => i.cnpj || "—" },
+                  { titulo: "Grupo", valor: (i) => i.grupo, mostrar: (i) => <LinkDoGrupo grupoId={i.grupo_id} nome={i.grupo} /> },
+                  { titulo: "Honorário mensal", valor: (i) => (i.honorario_mensal == null ? null : Number(i.honorario_mensal)),
+                    mostrar: (i) => (i.honorario_mensal == null ? "—" : dinheiro(i.honorario_mensal)), numerico: true },
+                  { titulo: "Anúncio", valor: (i) => i.anuncio, mostrar: (i) => data(i.anuncio) },
+                  { titulo: "Saída efetiva", valor: (i) => i.saida, mostrar: (i) => data(i.saida) },
+                  { titulo: "Quem solicitou", valor: (i) => i.iniciativa ?? "—" },
                   { titulo: "Motivo", valor: (i) => i.motivo ?? "Sem motivo informado" },
                   { titulo: "MRR", valor: (i) => Number(i.valor), mostrar: (i) => dinheiro(i.valor), numerico: true },
                 ]} />

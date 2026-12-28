@@ -110,6 +110,8 @@ class KpisResposta(BaseModel):
     mes: str
     de: date
     ate: date
+    previsao: bool = False
+    """O mês ainda não começou (28/12/2026): só os KPIs que já têm data marcada no CRM."""
     kpis: list[Kpi]
 
 
@@ -157,8 +159,10 @@ def _cnpj_do(c) -> str:
 
 def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
     de, ate_do_mes = _intervalo(mes)
-    if de > hoje:
-        raise HTTPException(422, "o mês ainda não começou")
+    # Mês futuro (pedido de Karine, 28/12/2026): a conta é a do mês inteiro, com o que já está cadastrado com data nele.
+    previsao = de > hoje
+    if previsao:
+        hoje = ate_do_mes
     ate = min(ate_do_mes, hoje)
     imposto = parametros_vigentes(sessao)[1].imposto
     originais = list(sessao.scalars(sa.select(Contrato).options(selectinload(Contrato.eventos), selectinload(Contrato.empresa))))
@@ -311,6 +315,10 @@ def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
                    "legalização, auditoria, FSCP, DIRPF e perícia) aceitos no mês, de cliente novo ou de quem já era "
                    "cliente. Não é MRR: não divide por 12. Serviço aceito sem preço não entra: aparece em Falta.",
     )
+
+    if previsao:
+        # Upsell, churn, cobertura e integralidade medem o que aconteceu: num mês futuro dariam um número enganoso.
+        return KpisResposta(mes=mes, de=de, ate=ate, previsao=True, kpis=[kpi20, kpi_consultoria, kpi19])
 
     # ------------------------------------------------ churn no ano: a base de 31/12 e quem entrou no ano
     # Por coorte (decisão de Eduardo em 13/10/2026): a base é a carteira de 31/12 do ano anterior; quem entrou no ano

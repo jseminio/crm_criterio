@@ -2360,6 +2360,8 @@ export interface KpisDaLideranca {
   mes: string;
   de: string;
   ate: string;
+  /** O mês ainda não começou (28/12/2026): só MRR novo, consultoria vendida e ticket. */
+  previsao?: boolean;
   kpis: KpiDaLideranca[];
 }
 

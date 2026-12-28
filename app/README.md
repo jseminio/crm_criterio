@@ -731,7 +731,7 @@ precisam estar na mesma versão do banco: a prévia recusa e diz por quê. Rotas
   composição traz também os 12 meses seguintes ao atual (em dezembro de 2026, o ano de 2027 inteiro). No mês futuro a
   tela mostra o esperado, "Mês ainda não começou" no recebido e "Previsto" na situação. A conta é a mesma do esperado,
   pelos contratos cadastrados hoje: reajuste futuro, cliente novo e saída não registrada não entram. Os KPIs da
-  liderança seguem só até o mês atual.
+  liderança têm a sua própria previsão (ver "KPIs da liderança", abaixo).
 - **Esperado do mês** = a parcela em bruto dos contratos que faturavam na competência, **sem** o 13 ÷ 12 (o caixa
   recebe parcela), mais a 13ª quando cabe (ver "13ª no esperado do caixa", abaixo).
 - **Recebido** vem de planilha importada em Gestão de contratos › **Importar recebimentos**, **só o
@@ -876,6 +876,10 @@ Decisões de Eduardo:
   o que falta registrar; "sem dado" nunca vira zero.
   Os cards ficam em duas linhas no desktop (19/10/2026): quatro por linha, e o último, sozinho no fim, ocupa
   as duas vagas que sobram; até 1100px, dois por linha; no celular, um.
+  **Previsão** (pedido de Karine, 28/12/2026): a lista de meses traz também os 12 seguintes ao atual. No mês futuro a
+  rota responde `previsao: true` e só MRR novo, consultoria vendida e ticket, com os contratos e os aceites já
+  cadastrados com data no mês (contrato aguardando assinatura não entra). Upsell, churn, cobertura e integralidade
+  medem o que já aconteceu e seguem só até o mês atual.
 
 ## CRM no celular e no tablet (06/10/2026)
 

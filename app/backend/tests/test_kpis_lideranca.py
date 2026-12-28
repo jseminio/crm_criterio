@@ -266,6 +266,39 @@ def test_cada_kpi_tem_explicacao_e_a_lista_bate_com_o_numero(cliente):
     assert sum(i["entra"] for i in cob["itens"]) == cob["extras"]["em_dia"] and len(cob["itens"]) == cob["extras"]["total"]
 
 
-def test_mes_que_nao_comecou_e_recusado(cliente):
-    r = cliente.get("/api/inteligencia/kpis-lideranca", headers=ADMIN, params={"mes": "2026-12", "hoje": HOJE})
-    assert r.status_code == 422
+def test_mes_que_nao_comecou_e_previsao_so_com_o_que_ja_tem_data(engine, cliente):
+    # Pedido de Karine (28/12/2026): o mês futuro mostra os contratos e serviços já cadastrados com data nele.
+    with Session(engine) as s:
+        futuro = GrupoEconomico(nome="Futuro")
+        s.add(futuro)
+        s.flush()
+        s.add_all([
+            Contrato(grupo_id=futuro.id, situacao=SituacaoContrato.ATIVO, preco_mensal=D("1200"), data_inicio=date(2027, 1, 1)),
+            Contrato(grupo_id=futuro.id, situacao=SituacaoContrato.ATIVO, preco_mensal=D("600"), data_inicio=date(2027, 2, 1)),
+            Contrato(grupo_id=futuro.id, situacao=SituacaoContrato.AGUARDANDO_ASSINATURA, preco_mensal=D("9000"),
+                     data_inicio=date(2027, 1, 1)),
+            Oportunidade(grupo_id=futuro.id, nome="legal", servico="Legalização Empresarial", linha_servico=LinhaServico.C2,
+                         situacao=Situacao.ACEITA, data_aceite=date(2027, 1, 31), preco_anual=D("1500")),
+        ])
+        s.commit()
+    r = cliente.get("/api/inteligencia/kpis-lideranca", headers=ADMIN, params={"mes": "2027-01", "hoje": HOJE})
+    assert r.status_code == 200, r.text
+    corpo = r.json()
+    assert corpo["previsao"] is True and corpo["ate"] == "2027-01-31"
+    assert [k["chave"] for k in corpo["kpis"]] == ["mrr_novo", "consultoria", "ticket"]
+    mrr, consultoria, ticket = corpo["kpis"]
+    # Só o de janeiro, × 13 ÷ 12: o de fevereiro e o que aguarda assinatura ficam fora.
+    assert D(mrr["valor"]) == D("1300.00") and [i["grupo"] for i in mrr["itens"]] == ["Futuro"]
+    assert D(consultoria["valor"]) == D("1500.00")
+    assert D(ticket["valor"]) == D("1300.00")
+
+
+def test_mes_atual_e_passado_nao_sao_previsao(cliente):
+    for mes in ("2026-10", "2026-09"):
+        corpo = cliente.get("/api/inteligencia/kpis-lideranca", headers=ADMIN, params={"mes": mes, "hoje": HOJE}).json()
+        assert corpo["previsao"] is False and len(corpo["kpis"]) == 8
+
+
+def test_previsao_tambem_e_so_do_administrador(cliente):
+    r = cliente.get("/api/inteligencia/kpis-lideranca", headers=KARINE, params={"mes": "2027-01", "hoje": HOJE})
+    assert r.status_code == 403

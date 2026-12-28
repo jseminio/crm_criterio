@@ -16,12 +16,22 @@ import { lacunaTemCard } from "../telas/CardDaLacuna";
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
   "novembro", "dezembro"];
 
-/** Os últimos 12 meses, do atual para trás, como "2026-10". */
-export function ultimosMeses(hoje = new Date()): { valor: string; rotulo: string }[] {
-  return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-    return { valor: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, rotulo: `${MESES[d.getMonth()]} de ${d.getFullYear()}` };
-  });
+interface Mes { valor: string; rotulo: string }
+
+/** O mês a `distancia` meses de hoje, como "2026-10". */
+function mesA(distancia: number, hoje: Date): Mes {
+  const d = new Date(hoje.getFullYear(), hoje.getMonth() + distancia, 1);
+  return { valor: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, rotulo: `${MESES[d.getMonth()]} de ${d.getFullYear()}` };
+}
+
+/** Os últimos 12 meses, do atual para trás. */
+export function ultimosMeses(hoje = new Date()): Mes[] {
+  return Array.from({ length: 12 }, (_, i) => mesA(-i, hoje));
+}
+
+/** Os próximos 12 meses, a partir do seguinte ao atual: a previsão (28/12/2026). */
+export function proximosMeses(hoje = new Date()): Mes[] {
+  return Array.from({ length: 12 }, (_, i) => mesA(i + 1, hoje));
 }
 
 function valorDoKpi(k: KpiDaLideranca): string {
@@ -314,7 +324,12 @@ export function KpisDaLideranca() {
       <div style={{ display: "flex", alignItems: "center", gap: "var(--e2)", flexWrap: "wrap" }}>
         <h2 className="plano-titulo" id="kpis-titulo" style={{ flex: 1, margin: 0 }}>KPIs da liderança</h2>
         <select className="selecao" aria-label="Mês dos KPIs" value={mes} onChange={(e) => definirMes(e.target.value)}>
-          {meses.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
+          <optgroup label="Previsão">
+            {proximosMeses().map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
+          </optgroup>
+          <optgroup label="Até o mês atual">
+            {meses.map((m) => <option key={m.valor} value={m.valor}>{m.rotulo}</option>)}
+          </optgroup>
         </select>
       </div>
       <p className="campo-ajuda" style={{ margin: 0 }}>
@@ -322,6 +337,12 @@ export function KpisDaLideranca() {
       </p>
       {carregando && !dados && <Carregando rotulo="Calculando os KPIs" />}
       {erro && <Erro mensagem={erro} aoTentarDeNovo={recarregar} />}
+      {dados?.previsao && (
+        <p className="campo-ajuda" role="note" style={{ margin: 0 }}>
+          Previsão: o mês ainda não começou. Entram os contratos e serviços já cadastrados com data nele. Upsell, churn,
+          cobertura e integralidade medem o que já aconteceu e só aparecem até o mês atual.
+        </p>
+      )}
       {dados && (
         <div className="numeros numeros-kpis">
           {dados.kpis.map((k) => <Cartao key={k.chave} k={k} />)}

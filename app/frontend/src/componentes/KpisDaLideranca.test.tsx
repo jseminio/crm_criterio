@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/cliente";
 import type { KpisDaLideranca as Kpis } from "../api/tipos";
-import { KpisDaLideranca, ultimosMeses } from "./KpisDaLideranca";
+import { KpisDaLideranca, proximosMeses, ultimosMeses } from "./KpisDaLideranca";
 import { ProvedorDeCards } from "./AberturaDeCard";
 
 vi.mock("../api/cliente", async () => {
@@ -165,6 +165,29 @@ describe("KPIs da liderança (09/10/2026)", () => {
     const anterior = ultimosMeses()[1];
     await userEvent.selectOptions(screen.getByLabelText("Mês dos KPIs"), anterior.valor);
     expect(api.kpisDaLideranca).toHaveBeenLastCalledWith(anterior.valor);
+  });
+
+  it("em dezembro de 2026 a previsão é o ano de 2027 inteiro", () => {
+    const meses = proximosMeses(new Date(2026, 11, 28)).map((m) => m.rotulo);
+    expect(meses).toHaveLength(12);
+    expect(meses[0]).toBe("janeiro de 2027");
+    expect(meses[11]).toBe("dezembro de 2027");
+  });
+
+  it("abre no mês atual; no mês futuro avisa que é previsão e mostra só os KPIs que vieram", async () => {
+    vi.mocked(api.kpisDaLideranca).mockImplementation(async (mes) => (mes > ultimosMeses()[0].valor
+      ? { ...KPIS, mes, previsao: true, kpis: KPIS.kpis.filter((k) => k.chave === "mrr_novo") } : KPIS));
+    render(<KpisDaLideranca />);
+    await screen.findByText("Churn da base no ano");
+    const lista = screen.getByLabelText("Mês dos KPIs");
+    expect(lista).toHaveValue(ultimosMeses()[0].valor);
+    expect(screen.queryByText(/o mês ainda não começou/)).toBeNull();
+    const seguinte = proximosMeses()[0];
+    await userEvent.selectOptions(lista, within(within(lista).getByRole("group", { name: "Previsão" })).getByText(seguinte.rotulo));
+    expect(api.kpisDaLideranca).toHaveBeenLastCalledWith(seguinte.valor);
+    expect(await screen.findByText(/o mês ainda não começou/)).toBeInTheDocument();
+    expect(screen.getByText("MRR novo no mês")).toBeInTheDocument();
+    expect(screen.queryByText("Churn da base no ano")).toBeNull();
   });
 
   it("o nome do cliente na composição abre o card; na integralidade, o campo em falta abre o card já nele (18/10/2026)", async () => {

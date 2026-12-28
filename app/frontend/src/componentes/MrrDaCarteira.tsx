@@ -3,6 +3,9 @@
  * É o KPI oficial de MRR: a carteira inteira, em bruto, parcela × 13 ÷ 12. **Não muda com os filtros
  * do funil.** O recebido vem da planilha importada em Gestão de contratos (só o Administrador) e se
  * compara com o esperado do mês: a parcela, sem o 13 ÷ 12 (em dezembro, a 13ª).
+ *
+ * A composição também mostra a previsão dos próximos 12 meses (pedido de Karine em 28/12/2026): o esperado de cada
+ * mês futuro pelos contratos de hoje.
  */
 
 import { useState } from "react";
@@ -25,15 +28,24 @@ export function mesCurto(competencia: string): string {
 }
 
 function mesLongo(competencia: string): string {
-  return MESES_LONGOS[Number(competencia.split("-")[1]) - 1];
+  const [ano, mes] = competencia.split("-");
+  return `${MESES_LONGOS[Number(mes) - 1]} de ${ano}`;
 }
 
-/** Os últimos 12 meses, do atual para trás, como "AAAA-MM". */
+/** A competência a `distancia` meses de hoje, como "AAAA-MM". */
+function competenciaA(distancia: number, hoje: Date): string {
+  const d = new Date(hoje.getFullYear(), hoje.getMonth() + distancia, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Os últimos 12 meses, do atual para trás. */
 function ultimosMeses(hoje = new Date()): string[] {
-  return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  });
+  return Array.from({ length: 12 }, (_, i) => competenciaA(-i, hoje));
+}
+
+/** Os próximos 12 meses, a partir do seguinte ao atual: a previsão. */
+function proximosMeses(hoje = new Date()): string[] {
+  return Array.from({ length: 12 }, (_, i) => competenciaA(i + 1, hoje));
 }
 
 const TOM_DA_SITUACAO: Record<SituacaoDoRecebido, string> = {
@@ -104,12 +116,16 @@ export function ExplicacaoDoMrr({ dados }: { dados: Carteira }) {
 /** A lista do painel: um cliente por linha, do maior MRR para o menor; clicar abre os contratos. */
 export function ComposicaoDaCarteira({ inicial }: { inicial?: Carteira }) {
   const meses = ultimosMeses();
+  const futuros = proximosMeses();
   const [competencia, definirCompetencia] = useState(inicial?.competencia ?? meses[0]);
   const [abertos, definirAbertos] = useState<Set<number>>(new Set());
   const { dados, carregando, erro, recarregar } = usarDados<Carteira>(
     () => (inicial && competencia === inicial.competencia ? Promise.resolve(inicial) : api.mrrDaCarteira(competencia)),
     [competencia],
   );
+
+  // Mês que ainda não começou: só o esperado. Se já houver recebimento importado nele, vale a comparação de sempre.
+  const previsao = !!dados && dados.competencia > meses[0] && !dados.mes_importado;
 
   const alternar = (id: number) =>
     definirAbertos((atual) => {
@@ -124,7 +140,12 @@ export function ComposicaoDaCarteira({ inicial }: { inicial?: Carteira }) {
       <label className="campo">
         <span className="campo-rotulo">Competência do recebido</span>
         <select className="selecao" value={competencia} onChange={(e) => definirCompetencia(e.target.value)}>
-          {meses.map((m) => <option key={m} value={m}>{mesCurto(m)}</option>)}
+          <optgroup label="Previsão">
+            {futuros.map((m) => <option key={m} value={m}>{mesCurto(m)}</option>)}
+          </optgroup>
+          <optgroup label="Até o mês atual">
+            {meses.map((m) => <option key={m} value={m}>{mesCurto(m)}</option>)}
+          </optgroup>
         </select>
       </label>
       {carregando && !dados && <Carregando rotulo="Somando a carteira" />}
@@ -137,13 +158,18 @@ export function ComposicaoDaCarteira({ inicial }: { inicial?: Carteira }) {
             <div><span className="numero-rotulo">Esperado em {mesLongo(dados.competencia)}</span><strong>{dinheiro(dados.esperado)}</strong>
               <span className="numero-nota">parcela, sem o 13 ÷ 12</span></div>
             <div><span className="numero-rotulo">Recebido em {mesLongo(dados.competencia)}</span>
-              <strong>{dados.mes_importado ? dinheiro(dados.recebido) : "Sem registro"}</strong>
+              <strong>{dados.mes_importado ? dinheiro(dados.recebido) : previsao ? "Mês ainda não começou" : "Sem registro"}</strong>
               <span className="numero-nota">
                 {dados.mes_importado
                   ? `${pct(dados.recebido, dados.esperado)} do esperado · ${dados.grupos_registrados} clientes na planilha`
-                  : "a planilha do mês ainda não foi importada"}
+                  : previsao ? "só a previsão do esperado" : "a planilha do mês ainda não foi importada"}
               </span></div>
           </div>
+          {previsao && (
+            <p className="numero-nota">
+              Previsão pelos contratos cadastrados hoje: reajuste futuro, cliente novo e saída ainda não registrada não entram.
+            </p>
+          )}
           {dados.mes_importado && dados.importado_em && (
             <p className="numero-nota">Planilha importada em {dataHora(dados.importado_em)}{dados.importado_por ? ` por ${dados.importado_por}` : ""}.</p>
           )}
@@ -160,9 +186,10 @@ export function ComposicaoDaCarteira({ inicial }: { inicial?: Carteira }) {
               { titulo: "MRR contratado", valor: (g) => Number(g.mrr), numerico: true },
               { titulo: "Esperado", valor: (g) => Number(g.esperado) || null, numerico: true },
               { titulo: "Recebido", valor: (g) => (dados.mes_importado || Number(g.recebido) > 0 ? Number(g.recebido) : null), numerico: true },
-              { titulo: "Situação", valor: (g) => g.situacao },
+              { titulo: "Situação", valor: (g) => (previsao && g.situacao ? "Previsto" : g.situacao) },
             ]}
-            linha={(g) => <LinhaDoGrupo g={g} aberto={abertos.has(g.grupo_id)} aoAlternar={alternar} importado={dados.mes_importado} />}
+            linha={(g) => <LinhaDoGrupo g={g} aberto={abertos.has(g.grupo_id)} aoAlternar={alternar} importado={dados.mes_importado}
+              previsao={previsao} />}
             rodape={
               <tr className="composicao-total">
                 <td>Total</td>
@@ -185,8 +212,8 @@ const PARTE: Record<string, string> = {
   encerrado: "encerrado depois do mês",
 };
 
-function LinhaDoGrupo({ g, aberto, aoAlternar, importado }: {
-  g: GrupoDaCarteira; aberto: boolean; aoAlternar: (id: number) => void; importado: boolean;
+function LinhaDoGrupo({ g, aberto, aoAlternar, importado, previsao }: {
+  g: GrupoDaCarteira; aberto: boolean; aoAlternar: (id: number) => void; importado: boolean; previsao: boolean;
 }) {
   return (
     <>
@@ -204,7 +231,7 @@ function LinhaDoGrupo({ g, aberto, aoAlternar, importado }: {
         <td className="tabela-numero">{importado || Number(g.recebido) > 0 ? dinheiro(g.recebido) : "—"}</td>
         <td>
           {g.situacao
-            ? <span className={`etiqueta etiqueta-${TOM_DA_SITUACAO[g.situacao]}`}>{g.situacao}</span>
+            ? <span className={`etiqueta etiqueta-${TOM_DA_SITUACAO[g.situacao]}`}>{previsao ? "Previsto" : g.situacao}</span>
             : <span className="numero-nota">sem parcela no mês</span>}
         </td>
       </tr>

@@ -727,6 +727,11 @@ precisam estar na mesma versão do banco: a prévia recusa e diz por quê. Rotas
   13 ÷ 12, **não muda com os filtros**. Mostra o % da meta e o recebido do mês. A composição lista cada cliente:
   contratos, MRR contratado, esperado no mês, recebido e situação (Em dia · Parcial · Em aberto · Sem registro).
   Rota: `GET /api/mrr/carteira?competencia=AAAA-MM`.
+- **Previsão dos próximos 12 meses** (pedido e amostra aprovada por Karine em 28/12/2026): a lista de competências da
+  composição traz também os 12 meses seguintes ao atual (em dezembro de 2026, o ano de 2027 inteiro). No mês futuro a
+  tela mostra o esperado, "Mês ainda não começou" no recebido e "Previsto" na situação. A conta é a mesma do esperado,
+  pelos contratos cadastrados hoje: reajuste futuro, cliente novo e saída não registrada não entram. Os KPIs da
+  liderança seguem só até o mês atual.
 - **Esperado do mês** = a parcela em bruto dos contratos que faturavam na competência, **sem** o 13 ÷ 12 (o caixa
   recebe parcela), mais a 13ª quando cabe (ver "13ª no esperado do caixa", abaixo).
 - **Recebido** vem de planilha importada em Gestão de contratos › **Importar recebimentos**, **só o

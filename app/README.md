@@ -880,6 +880,11 @@ Decisões de Eduardo:
   rota responde `previsao: true` e só MRR novo, consultoria vendida e ticket, com os contratos e os aceites já
   cadastrados com data no mês (contrato aguardando assinatura não entra). Upsell, churn, cobertura e integralidade
   medem o que já aconteceu e seguem só até o mês atual.
+  **Líquido e bruto** (amostra aprovada por Karine em 28/12/2026): MRR novo e consultoria vendida mostram o líquido no
+  card e as colunas "Valor líquido" e "Valor bruto" na composição, no Excel e no PDF. O número do indicador é o bruto.
+  A consultoria usa o valor e a base (líquido ou bruto) do contrato que nasceu da oportunidade; sem base informada,
+  bruto, como no MRR; sem contrato, a proposta é líquida e o imposto dos Parâmetros entra por cima. O "não recorrente"
+  do upsell segue pelo preço da oportunidade.
 
 ## CRM no celular e no tablet (06/10/2026)
 

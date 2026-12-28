@@ -63,6 +63,14 @@ def total_do_servico(preco_anual: Decimal | None, preco_mensal: Decimal | None) 
     return Decimal(total).quantize(CENTAVOS, ROUND_HALF_UP) if total is not None else None
 
 
+def liquido_e_bruto(valor: Decimal, imposto: Decimal, *, e_liquido: bool) -> tuple[Decimal, Decimal]:
+    """O par (líquido, bruto) de um valor, ao centavo: bruto = líquido ÷ (1 − imposto), a mesma conta do MRR."""
+    v = Decimal(valor).quantize(CENTAVOS, ROUND_HALF_UP)
+    if e_liquido:
+        return v, (v / (1 - imposto)).quantize(CENTAVOS, ROUND_HALF_UP)
+    return (v * (1 - imposto)).quantize(CENTAVOS, ROUND_HALF_UP), v
+
+
 def problema_nas_parcelas(parcelas: list[Parcela], total: Decimal | None) -> str | None:
     """A frase de por que as parcelas não podem ser gravadas; `None` se podem."""
     if not parcelas:

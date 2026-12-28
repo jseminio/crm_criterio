@@ -2325,6 +2325,8 @@ export interface ItemDoKpi {
   grupo: string;
   detalhe: string;
   valor: string;
+  /** MRR novo e consultoria vendida (28/12/2026): o líquido ao lado do bruto, que é o `valor`. */
+  liquido?: string | null;
   /** Conta no numerador; fora: a base do churn, quem ficou sem reunião na cobertura. */
   entra: boolean;
   /** O bloco da composição (13/10/2026): no churn, "saiu no ano" e "os demais da base". */

@@ -132,18 +132,65 @@ def test_consultoria_vendida_soma_todo_pontual_aceito_no_mes_de_cliente_novo_e_d
         ])
         s.commit()
     c = _kpis(cliente)["consultoria"]
-    # Antigo: consultoria 24.000 (já era cliente) + Estreante: legalização 3.500 (cliente novo); C1 e não aceita ficam fora
-    assert D(c["valor"]) == D("27500.00") and c["unidade"] == "R$"
+    # Antigo: consultoria 24.000 (já era cliente) + Estreante: legalização 3.500 (cliente novo); C1 e não aceita ficam fora.
+    # Sem contrato, a proposta é líquida: o indicador soma em bruto, ÷ 0,89 (28/12/2026).
+    assert D(c["valor"]) == D("30898.87") and c["unidade"] == "R$"
     assert c["resumo"] == "2 serviço(s) pontual(is) aceito(s) no mês · 2 grupo(s)"
     x = c["extras"]
-    assert (D(x["novos"]), x["novos_qtd"], D(x["clientes"]), x["clientes_qtd"]) == (D("3500"), 1, D("24000"), 1)
-    assert (D(x["ano"]), x["ano_qtd"]) == (D("37500.00"), 3)  # + auditoria de março; dezembro de 2025 fica fora
+    assert (D(x["novos"]), x["novos_qtd"], D(x["clientes"]), x["clientes_qtd"]) == (D("3932.58"), 1, D("26966.29"), 1)
+    assert D(x["liquido"]) == D("27500.00")
+    assert (D(x["ano"]), x["ano_qtd"]) == (D("42134.83"), 3)  # + auditoria de março; dezembro de 2025 fica fora
     assert c["falta"] == ["1 serviço(s) pontual(is) aceito(s) no mês sem valor: preencha o preço para entrar"]
     assert [(i["grupo"], i["secao"], i["detalhe"]) for i in c["itens"]] == [
         ("Antigo", "Já era cliente", "Consultoria · aceite em 08/10"),
         ("Estreante", "Cliente novo", "Legalização Empresarial · aceite em 12/10"),
     ]
     assert sum(D(i["valor"]) for i in c["itens"]) == D(c["valor"])
+    assert [D(i["liquido"]) for i in c["itens"]] == [D("24000.00"), D("3500.00")]
+
+
+def test_mrr_novo_traz_o_liquido_e_o_bruto_de_cada_contrato(engine, cliente):
+    # Pedido de Karine (28/12/2026): as duas colunas na composição. O total do indicador continua o bruto.
+    with Session(engine) as s:
+        g = GrupoEconomico(nome="Bases")
+        s.add(g)
+        s.flush()
+        for base, preco, n in (("liquido", "1600", 13), ("bruto", "1000", 13), (None, "1000", 13), ("bruto", "1000", 12)):
+            s.add(Contrato(grupo_id=g.id, situacao=SituacaoContrato.ATIVO, preco_mensal=D(preco), base_do_valor=base,
+                           parcelas_no_ano=n, data_inicio=date(2026, 9, 1)))
+        s.commit()
+    k = _kpis(cliente, mes="2026-09")["mrr_novo"]
+    assert [(D(i["liquido"]), D(i["valor"])) for i in k["itens"]] == [
+        (D("1733.33"), D("1947.56")), (D("964.17"), D("1083.33")),
+        (D("964.17"), D("1083.33")),  # sem base informada: bruto, como em todo o MRR
+        (D("890.00"), D("1000.00")),  # contrato de 12 parcelas
+    ]
+    assert D(k["extras"]["liquido"]) == sum(D(i["liquido"]) for i in k["itens"])
+    assert D(k["valor"]) == sum(D(i["valor"]) for i in k["itens"])
+
+
+def test_consultoria_vendida_usa_o_valor_e_a_base_do_contrato(engine, cliente):
+    with Session(engine) as s:
+        g = GrupoEconomico(nome="Com contrato")
+        s.add(g)
+        s.flush()
+        # (preço da oportunidade, preço do contrato, base, recorrente)
+        casos = [("1500", "1685.39", "bruto", False), ("2000", "2000", "liquido", False), ("4000", "4000", "bruto", False),
+                 ("890", "9999", "bruto", True)]
+        for n, (na_op, no_contrato, base, recorrente) in enumerate(casos, start=1):
+            o = Oportunidade(grupo_id=g.id, nome=f"s{n}", servico="Consultoria", linha_servico=LinhaServico.C2,
+                             situacao=Situacao.ACEITA, data_aceite=date(2026, 9, n), preco_anual=D(na_op))
+            s.add(o)
+            s.flush()
+            s.add(Contrato(grupo_id=g.id, oportunidade_id=o.id, situacao=SituacaoContrato.ATIVO, recorrente=recorrente,
+                           preco_anual=D(no_contrato), base_do_valor=base))
+        s.commit()
+    c = _kpis(cliente, mes="2026-09")["consultoria"]
+    assert [(D(i["liquido"]), D(i["valor"])) for i in c["itens"]] == [
+        (D("1500.00"), D("1685.39")), (D("2000.00"), D("2247.19")), (D("3560.00"), D("4000.00")),
+        (D("890.00"), D("1000.00")),  # contrato recorrente não descreve o serviço pontual: vale a proposta
+    ]
+    assert D(c["valor"]) == D("8932.58") and D(c["extras"]["liquido"]) == D("7950.00")
 
 
 def test_consultoria_vendida_sem_venda_no_mes_e_zero_e_vem_logo_depois_do_mrr_novo(cliente):
@@ -289,7 +336,7 @@ def test_mes_que_nao_comecou_e_previsao_so_com_o_que_ja_tem_data(engine, cliente
     mrr, consultoria, ticket = corpo["kpis"]
     # Só o de janeiro, × 13 ÷ 12: o de fevereiro e o que aguarda assinatura ficam fora.
     assert D(mrr["valor"]) == D("1300.00") and [i["grupo"] for i in mrr["itens"]] == ["Futuro"]
-    assert D(consultoria["valor"]) == D("1500.00")
+    assert D(consultoria["valor"]) == D("1685.39") and D(consultoria["extras"]["liquido"]) == D("1500.00")
     assert D(ticket["valor"]) == D("1300.00")
 
 

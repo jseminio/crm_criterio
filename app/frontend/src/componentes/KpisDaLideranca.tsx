@@ -43,6 +43,10 @@ const texto = (v: string | number | null | undefined) => (v === null || v === un
 
 function Detalhe({ k }: { k: KpiDaLideranca }) {
   const x = k.extras;
+  const liquido = x.liquido !== null && x.liquido !== undefined && (
+    <p className="campo-ajuda" style={{ margin: 0 }}>Líquido: <strong>{dinheiro(texto(x.liquido))}</strong></p>
+  );
+  if (k.chave === "mrr_novo") return liquido || null;
   if (k.chave === "ticket") {
     return (
       <div style={{ display: "grid", gap: "var(--e1)" }}>
@@ -72,6 +76,7 @@ function Detalhe({ k }: { k: KpiDaLideranca }) {
   if (k.chave === "consultoria") {
     return (
       <div style={{ display: "grid", gap: "var(--e1)" }}>
+        {liquido}
         <p className="campo-ajuda" style={{ margin: 0 }}>
           Cliente novo: <strong>{dinheiro(texto(x.novos))}</strong> ({texto(x.novos_qtd)})
         </p>
@@ -81,7 +86,7 @@ function Detalhe({ k }: { k: KpiDaLideranca }) {
         <p className="campo-ajuda" style={{ margin: 0 }}>
           No ano: <strong>{dinheiro(texto(x.ano))}</strong> ({texto(x.ano_qtd)} serviço(s))
         </p>
-        <p className="campo-ajuda" style={{ margin: 0 }}>Valor total do serviço, sem dividir por 12.</p>
+        <p className="campo-ajuda" style={{ margin: 0 }}>Valor total do serviço, em bruto, sem dividir por 12.</p>
       </div>
     );
   }
@@ -135,16 +140,22 @@ function ComposicaoDoKpi({ k }: { k: KpiDaLideranca }) {
   const entram = k.itens.filter((i) => i.entra);
   const fora = k.itens.filter((i) => !i.entra);
   const comValor = k.itens.some((i) => Number(i.valor) > 0);
+  // MRR novo e consultoria vendida trazem o líquido (28/12/2026): duas colunas, e o Excel e o PDF saem iguais à tela.
+  const comLiquido = k.itens.some((i) => i.liquido !== null && i.liquido !== undefined);
   const totalDe = (itens: ItemDoKpi[]) => itens.reduce((t, i) => t + Number(i.valor), 0);
+  const totalLiquido = (itens: ItemDoKpi[]) => itens.reduce((t, i) => t + Number(i.liquido ?? 0), 0);
   const tabela = (itens: ItemDoKpi[], rotulo: string) => (
     <TabelaDeComposicao rotulo={rotulo} linhas={itens} chave={(i, n) => `${i.grupo}-${n}`}
       colunas={[
         { titulo: "Cliente", valor: (i) => i.grupo, mostrar: (i) => <LinkDoGrupo grupoId={i.grupo_id} nome={i.grupo} /> },
         { titulo: "O quê", valor: (i) => i.detalhe },
-        ...(comValor ? [{ titulo: "Valor", valor: (i: ItemDoKpi) => Number(i.valor), mostrar: (i: ItemDoKpi) => dinheiro(i.valor), numerico: true }] : []),
+        ...(comLiquido ? [{ titulo: "Valor líquido", valor: (i: ItemDoKpi) => (i.liquido ? Number(i.liquido) : null),
+          mostrar: (i: ItemDoKpi) => (i.liquido ? dinheiro(i.liquido) : "—"), numerico: true }] : []),
+        ...(comValor ? [{ titulo: comLiquido ? "Valor bruto" : "Valor", valor: (i: ItemDoKpi) => Number(i.valor), mostrar: (i: ItemDoKpi) => dinheiro(i.valor), numerico: true }] : []),
       ]}
       rodape={comValor && itens.length > 0 && itens.every((i) => i.entra) && (
         <tr className="composicao-total"><td>Total</td><td />
+          {comLiquido && <td className="tabela-numero">{dinheiro(totalLiquido(itens))}</td>}
           <td className="tabela-numero">{dinheiro(totalDe(itens))}</td></tr>
       )} />
   );

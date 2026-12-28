@@ -48,7 +48,7 @@ from crm.contexto_estrategico import Opcoes, Rotas, montar
 from crm.db.modelos import Contrato, GrupoEconomico, Oportunidade
 from crm.domain import mrr as regras_de_mrr
 from crm.domain.eventos_de_contrato import encerramento_vigente, saida_vigente
-from crm.domain.parcelas import total_do_servico
+from crm.domain.parcelas import liquido_e_bruto, total_do_servico
 from crm.domain import sucesso as regras_do_sucesso
 from crm.domain.listas import LinhaServico, Situacao, SituacaoContrato, TipoDeEventoDeContrato
 
@@ -71,6 +71,8 @@ class Item(BaseModel):
     grupo: str
     detalhe: str
     valor: Decimal
+    liquido: Decimal | None = None
+    """MRR novo e consultoria vendida (28/12/2026): o líquido ao lado do bruto, que é o `valor`. `None` nos demais."""
     entra: bool = True
     """Conta no numerador do KPI (10/10/2026). Fora: a base do churn, quem ficou sem reunião na cobertura."""
     secao: str | None = None
@@ -188,7 +190,15 @@ def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
 
     novos = novos_entre(de, ate)
     total_novo = sum((v for _, v in novos), ZERO)
-    itens_novos = [Item(grupo=nomes.get(c.grupo_id, "?"), grupo_id=c.grupo_id, detalhe=(c.escopo or "contrato"), valor=v)
+
+    def mrr_liquido(c: Contrato) -> Decimal:
+        """O mesmo MRR do contrato, sem o imposto: a parcela líquida × parcelas ÷ 12. Sem base informada, é bruto."""
+        parcela, _ = liquido_e_bruto(regras_de_mrr._preco_inicial(c) or ZERO, imposto, e_liquido=c.base_do_valor == "liquido")
+        return regras_de_mrr.mensalizar(parcela, c.parcelas_no_ano or regras_de_mrr.PARCELAS_NO_ANO) or ZERO
+
+    liquidos_novos = {c.id: mrr_liquido(c) for c, _ in novos}
+    itens_novos = [Item(grupo=nomes.get(c.grupo_id, "?"), grupo_id=c.grupo_id, detalhe=(c.escopo or "contrato"), valor=v,
+                        liquido=liquidos_novos[c.id])
                    for c, v in novos]
     aceitas_sem_contrato = list(sessao.scalars(
         sa.select(Oportunidade).where(
@@ -207,6 +217,7 @@ def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
         chave="mrr_novo", titulo="MRR novo no mês", valor=total_novo, unidade="R$",
         resumo=f"{len(novos)} contrato(s) recorrente(s) começaram no mês, já com a 13ª parcela",
         falta=falta_contrato, meta="Fixar após o baseline", itens=itens_novos,
+        extras={"liquido": sum(liquidos_novos.values(), ZERO)},
         explicacao="Soma do MRR (parcela × 13 ÷ 12, em bruto) dos contratos recorrentes com início no mês, da carteira "
                    "inteira. Proposta aceita sem contrato não entra: aparece em Falta.",
     )
@@ -289,29 +300,44 @@ def calcular(sessao: Session, mes: str, hoje: date) -> KpisResposta:
             Oportunidade.linha_servico == LinhaServico.C2,
         ).order_by(Oportunidade.data_aceite, Oportunidade.id)))
 
-    def valor_pontual(o: Oportunidade) -> Decimal | None:
+    contratos_da_oportunidade: dict[int, list[Contrato]] = {}
+    for c in originais:
+        if c.oportunidade_id is not None and c.recorrente is not True:
+            contratos_da_oportunidade.setdefault(c.oportunidade_id, []).append(c)
+
+    def valor_pontual(o: Oportunidade) -> tuple[Decimal, Decimal] | None:
+        """O (líquido, bruto) do serviço (pedido de Karine, 28/12/2026). Vale o contrato que nasceu da oportunidade, que
+        diz se o valor é líquido ou bruto; sem base informada, bruto, como no MRR. Sem contrato, a proposta é líquida."""
+        pares = []
+        for c in contratos_da_oportunidade.get(o.id, []):
+            total = total_do_servico(c.preco_anual, c.preco_mensal)
+            if total is not None and total > 0:
+                pares.append(liquido_e_bruto(total, imposto, e_liquido=c.base_do_valor == "liquido"))
+        if pares:
+            return sum((liq for liq, _ in pares), ZERO), sum((bru for _, bru in pares), ZERO)
         total = total_do_servico(o.preco_anual, o.preco_mensal)
-        return total if total is not None and total > 0 else None
+        return liquido_e_bruto(total, imposto, e_liquido=True) if total is not None and total > 0 else None
 
     vendidos = [(o, valor_pontual(o), era_cliente(o.grupo_id, o.data_aceite)) for o in pontuais_entre(de, ate)]
-    com_valor = [(o, v, ja) for o, v, ja in vendidos if v is not None]
+    com_valor = [(o, v[0], v[1], ja) for o, v, ja in vendidos if v is not None]
     sem_valor = [o for o, v, _ in vendidos if v is None]
-    de_clientes = [v for _, v, ja in com_valor if ja]
-    de_novos = [v for _, v, ja in com_valor if not ja]
-    no_ano = [v for o in pontuais_entre(date(de.year, 1, 1), ate) if (v := valor_pontual(o)) is not None]
+    de_clientes = [v for _, _, v, ja in com_valor if ja]
+    de_novos = [v for _, _, v, ja in com_valor if not ja]
+    no_ano = [v[1] for o in pontuais_entre(date(de.year, 1, 1), ate) if (v := valor_pontual(o)) is not None]
     kpi_consultoria = Kpi(
         chave="consultoria", titulo="Consultoria vendida no mês", valor=sum(de_novos + de_clientes, ZERO), unidade="R$",
-        resumo=f"{len(com_valor)} serviço(s) pontual(is) aceito(s) no mês · {len({o.grupo_id for o, _, _ in com_valor})} grupo(s)",
+        resumo=f"{len(com_valor)} serviço(s) pontual(is) aceito(s) no mês · {len({o.grupo_id for o, *_ in com_valor})} grupo(s)",
         falta=([f"{len(sem_valor)} serviço(s) pontual(is) aceito(s) no mês sem valor: preencha o preço para entrar"]
                if sem_valor else []),
-        extras={"novos": sum(de_novos, ZERO), "novos_qtd": len(de_novos),
+        extras={"liquido": sum((liq for _, liq, _, _ in com_valor), ZERO),
+                "novos": sum(de_novos, ZERO), "novos_qtd": len(de_novos),
                 "clientes": sum(de_clientes, ZERO), "clientes_qtd": len(de_clientes),
                 "ano": sum(no_ano, ZERO), "ano_qtd": len(no_ano)},
         itens=[Item(grupo=nomes.get(o.grupo_id, "?"), grupo_id=o.grupo_id,
-                    detalhe=f"{o.servico or 'serviço pontual'} · aceite em {o.data_aceite:%d/%m}", valor=v,
+                    detalhe=f"{o.servico or 'serviço pontual'} · aceite em {o.data_aceite:%d/%m}", valor=v, liquido=liq,
                     secao="Já era cliente" if ja else "Cliente novo")
-               for o, v, ja in com_valor],
-        explicacao="Soma do valor total (o preço anual; sem ele, o mensal) dos serviços pontuais (C2: consultoria, "
+               for o, liq, v, ja in com_valor],
+        explicacao="Soma do valor total em bruto (o do contrato; sem contrato, o da proposta, com o imposto) dos serviços pontuais (C2: consultoria, "
                    "legalização, auditoria, FSCP, DIRPF e perícia) aceitos no mês, de cliente novo ou de quem já era "
                    "cliente. Não é MRR: não divide por 12. Serviço aceito sem preço não entra: aparece em Falta.",
     )

@@ -94,6 +94,35 @@ describe("KPIs da liderança (09/10/2026)", () => {
       .toHaveTextContent("No ano: R$ 37.500,00 (3 serviço(s))");
   });
 
+  it("MRR novo e consultoria mostram o líquido no card e as colunas líquido e bruto na composição (28/12/2026)", async () => {
+    vi.mocked(api.kpisDaLideranca).mockResolvedValue({ ...KPIS, kpis: [
+      kpi("mrr_novo", "MRR novo no mês", { valor: "3030.89", unidade: "R$", extras: { liquido: "2697.50" }, itens: [
+        { grupo: "Cliente X", detalhe: "BPO Contábil", valor: "1947.56", liquido: "1733.33", entra: true },
+        { grupo: "Cliente Y", detalhe: "BPO Fiscal", valor: "1083.33", liquido: "964.17", entra: true },
+      ] }),
+      KPIS.kpis.find((k) => k.chave === "ticket")!,
+    ] });
+    render(<KpisDaLideranca />);
+    const card = (await screen.findByText("MRR novo no mês")).closest("section")!;
+    expect(within(card).getByText(/^Líquido:/)).toHaveTextContent("Líquido: R$ 2.697,50");
+    fireEvent.click(within(card).getByRole("button", { name: "Ver composição (2)" }));
+    const tabela = within(await screen.findByRole("dialog", { name: "MRR novo no mês" })).getByRole("table");
+    expect(within(tabela).getAllByRole("columnheader").map((c) => c.textContent?.replace(/[^\p{L} ]/gu, "").trim()))
+      .toEqual(["Cliente", "O quê", "Valor líquido", "Valor bruto"]);
+    const linhas = within(tabela).getAllByRole("row").map((l) => Array.from(l.querySelectorAll("td")).map((c) => c.textContent));
+    expect(linhas[1]).toEqual(["Cliente X", "BPO Contábil", "R$ 1.733,33", "R$ 1.947,56"].map((t) => t.replace("R$ ", "R$\u00a0")));
+    expect(linhas[3]).toEqual(["Total", "", "R$\u00a02.697,50", "R$\u00a03.030,89"]);
+  });
+
+  it("KPI sem líquido segue com uma coluna de valor só", async () => {
+    render(<KpisDaLideranca />);
+    const churn = (await screen.findByText("Churn da base no ano")).closest("section")!;
+    fireEvent.click(within(churn).getByRole("button", { name: /Ver composição/ }));
+    const painel = await screen.findByRole("dialog", { name: "Churn da base no ano" });
+    expect(within(painel).queryByText(/Valor líquido|Valor bruto/)).toBeNull();
+    expect(within(churn).queryByText(/^Líquido:/)).toBeNull();
+  });
+
   it("o churn mostra, no mesmo card, grupos e faturamento, da base e de quem entrou no ano (13/10/2026)", async () => {
     render(<KpisDaLideranca />);
     const churn = (await screen.findByText("Churn da base no ano")).closest("section")!;

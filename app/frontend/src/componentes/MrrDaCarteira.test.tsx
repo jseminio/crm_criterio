@@ -2,10 +2,10 @@
  * "Ver composição" com cada cliente e os seus valores. Situação sempre em palavra (PAD-002). */
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/cliente";
 import type { MrrDaCarteira as Carteira } from "../api/tipos";
-import { MrrDaCarteira } from "./MrrDaCarteira";
+import { ComposicaoDaCarteira, MrrDaCarteira } from "./MrrDaCarteira";
 
 vi.mock("../api/cliente", async () => {
   const real = await vi.importActual<typeof import("../api/cliente")>("../api/cliente");
@@ -76,5 +76,49 @@ describe("MRR atual da carteira", () => {
     expect(within(painel).getByText("Em dia")).toBeInTheDocument();
     expect(within(painel).getByText("Em aberto")).toBeInTheDocument();
     expect(within(painel).getByText(/por Eduardo Luiz/)).toBeInTheDocument();
+  });
+});
+
+describe("Previsão dos próximos 12 meses (28/12/2026)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 28, 12) });
+    vi.mocked(api.mrrDaCarteira).mockImplementation(async (competencia) => carteira({ competencia: competencia ?? "2026-12" }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("a lista traz os 12 meses de 2027 e os últimos 12, e abre no mês atual", async () => {
+    render(<ComposicaoDaCarteira />);
+    const lista = screen.getByLabelText<HTMLSelectElement>("Competência do recebido");
+    expect(lista).toHaveValue("2026-12");
+    const futuros = within(within(lista).getByRole("group", { name: "Previsão" })).getAllByRole("option");
+    expect(futuros.map((o) => o.textContent)).toEqual(["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+      .map((m) => `${m}/2027`));
+    const passados = within(within(lista).getByRole("group", { name: "Até o mês atual" })).getAllByRole("option");
+    expect(passados).toHaveLength(12);
+    expect(passados[0]).toHaveTextContent("dez/2026");
+    expect(passados[11]).toHaveTextContent("jan/2026");
+    expect(await screen.findAllByText("Sem registro")).toHaveLength(3);  // o mês atual sem planilha segue como era
+    expect(screen.queryByText("Previsto")).not.toBeInTheDocument();
+  });
+
+  it("no mês futuro mostra o esperado, diz que o mês não começou e marca os clientes como Previsto", async () => {
+    render(<ComposicaoDaCarteira />);
+    fireEvent.change(screen.getByLabelText("Competência do recebido"), { target: { value: "2027-01" } });
+    expect(await screen.findByText("Esperado em janeiro de 2027")).toBeInTheDocument();
+    expect(api.mrrDaCarteira).toHaveBeenLastCalledWith("2027-01");
+    expect(screen.getByText("Mês ainda não começou")).toBeInTheDocument();
+    expect(screen.getByText(/Previsão pelos contratos cadastrados hoje/)).toBeInTheDocument();
+    expect(screen.getAllByText("Previsto")).toHaveLength(2);
+    expect(screen.queryByText("Sem registro")).not.toBeInTheDocument();
+    expect(screen.getAllByText("R$ 257.629,97").length).toBeGreaterThan(0);
+  });
+
+  it("mês futuro com recebimento já importado mostra a comparação de sempre", async () => {
+    vi.mocked(api.mrrDaCarteira).mockResolvedValue(carteira({ competencia: "2027-01", mes_importado: true, recebido: "100.00" }));
+    render(<ComposicaoDaCarteira />);
+    expect(await screen.findByText("Recebido em janeiro de 2027")).toBeInTheDocument();
+    expect(screen.queryByText("Mês ainda não começou")).not.toBeInTheDocument();
+    expect(screen.queryByText("Previsto")).not.toBeInTheDocument();
   });
 });

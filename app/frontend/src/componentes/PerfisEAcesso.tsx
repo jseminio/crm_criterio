@@ -26,6 +26,10 @@ export function PerfisEAcesso() {
   const [usuarios, definirUsuarios] = useState<UsuarioDoCrm[]>([]);
   const [escolhido, definirEscolhido] = useState<number | null>(null);
   const [marcadas, definirMarcadas] = useState<Set<string>>(new Set());
+  const [aExcluir, definirAExcluir] = useState<PerfilDeAcesso | null>(null);
+  /** Por que o perfil não sai, ao lado dos perfis: o erro geral fica no fim da tela, longe do ×. */
+  const [recusa, definirRecusa] = useState<string | null>(null);
+  const [excluindo, definirExcluindo] = useState(false);
   const [nomeNovo, definirNomeNovo] = useState("");
   const [emailNovo, definirEmailNovo] = useState("");
   const [perfilDoNovo, definirPerfilDoNovo] = useState<number | null>(null);
@@ -73,7 +77,36 @@ export function PerfisEAcesso() {
     definirPerfis(p);
     definirUsuarios(u);
   };
+  /** O × do perfil (29/12/2026): sem ninguém, pede confirmação; com gente (mesmo sem acesso), diz quem trocar antes. */
+  const pedirExclusao = (p: PerfilDeAcesso) => {
+    definirRecado(null);
+    definirErro(null);
+    const gente = usuarios.filter((u) => u.perfil_id === p.id);
+    definirAExcluir(gente.length ? null : p);
+    definirRecusa(gente.length
+      ? `O perfil ${p.nome} não pode ser excluído enquanto tiver gente. Troque antes o perfil de: ${gente.map((u) => u.email).join(", ")}.`
+      : null);
+  };
+  const excluir = async (p: PerfilDeAcesso) => {
+    definirExcluindo(true);
+    const ok = await tentar(async () => {
+      await api.excluirPerfil(p.id);
+      const restantes = perfis.filter((x) => x.id !== p.id);
+      const outro = restantes.find((x) => !x.administrador) ?? restantes[0] ?? null;
+      definirPerfis(restantes);
+      if (escolhido === p.id) {
+        definirEscolhido(outro?.id ?? null);
+        definirMarcadas(new Set(outro?.permissoes));
+      }
+      if (perfilDoNovo === p.id) definirPerfilDoNovo(outro?.id ?? null);
+    }, `Perfil ${p.nome} excluído.`);
+    definirExcluindo(false);
+    definirAExcluir(null);
+    if (!ok) await recarregarListas().catch(() => undefined);
+  };
   const escolher = (p: PerfilDeAcesso) => {
+    definirAExcluir(null);
+    definirRecusa(null);
     definirEscolhido(p.id);
     definirMarcadas(new Set(p.permissoes));
     definirErro(null);
@@ -95,11 +128,30 @@ export function PerfisEAcesso() {
 
       <div className="perfis-lista" role="tablist" aria-label="Perfis">
         {perfis.map((p) => (
-          <button key={p.id} type="button" role="tab" aria-selected={p.id === escolhido} className="perfis-chip" onClick={() => escolher(p)}>
-            {p.id === escolhido ? "✓ " : ""}{p.nome} <span className="campo-ajuda">· {p.pessoas} pessoa{p.pessoas === 1 ? "" : "s"}</span>
-          </button>
+          <span key={p.id} role="presentation" className="perfis-item">
+            <button type="button" role="tab" aria-selected={p.id === escolhido} className="perfis-chip" onClick={() => escolher(p)}>
+              {p.id === escolhido ? "✓ " : ""}{p.nome} <span className="campo-ajuda">· {p.pessoas} pessoa{p.pessoas === 1 ? "" : "s"}</span>
+            </button>
+            {!p.administrador && (
+              <button type="button" className="perfis-excluir" aria-label={`Excluir o perfil ${p.nome}`} title="Excluir perfil"
+                disabled={excluindo} onClick={() => pedirExclusao(p)}>×</button>
+            )}
+          </span>
         ))}
       </div>
+      {recusa && <p className="estado estado-erro estado-texto" role="alert">✗ {recusa}</p>}
+      {aExcluir && (
+        <div className="exclusao-caixa" role="group" aria-label="Confirmar exclusão do perfil">
+          <strong className="exclusao-titulo">Excluir o perfil “{aExcluir.nome}”?</strong>
+          <p>Ninguém usa este perfil. Não dá para desfazer.</p>
+          <div className="exclusao-acoes">
+            <button type="button" className="botao botao-secundario" autoFocus disabled={excluindo} onClick={() => definirAExcluir(null)}>Cancelar</button>
+            <button type="button" className="botao botao-perigo" disabled={excluindo} onClick={() => void excluir(aExcluir)}>
+              {excluindo ? "Excluindo…" : "Excluir"}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="perfis-novo">
         <input className="entrada" value={nomeNovo} maxLength={60} placeholder="Nome do perfil novo (ex.: Customer Success)"
           aria-label="Nome do perfil novo" onChange={(e) => definirNomeNovo(e.target.value)} />

@@ -13,7 +13,7 @@ vi.mock("../api/cliente", async () => {
   return {
     ...real,
     api: {
-      catalogoDeAcesso: vi.fn(), perfis: vi.fn(), usuarios: vi.fn(), criarPerfil: vi.fn(), mudarPerfil: vi.fn(),
+      catalogoDeAcesso: vi.fn(), perfis: vi.fn(), usuarios: vi.fn(), criarPerfil: vi.fn(), mudarPerfil: vi.fn(), excluirPerfil: vi.fn(),
       liberarUsuario: vi.fn(), mudarUsuario: vi.fn(), historico: vi.fn(), editarContato: vi.fn(), excluirPessoa: vi.fn(),
       redefinirSenha: vi.fn(),
     },
@@ -92,6 +92,36 @@ describe("Perfis e acesso", () => {
     fireEvent.change(screen.getByLabelText("Perfil da pessoa"), { target: { value: "3" } });
     await userEvent.click(screen.getByRole("button", { name: "Liberar acesso" }));
     expect(api.liberarUsuario).toHaveBeenCalledWith("ana@grupocriterio.com.br", 3);
+  });
+
+  it("o × exclui um perfil sem ninguém, depois de confirmar (29/12/2026)", async () => {
+    const vazio: PerfilDeAcesso = { id: 3, nome: "Criado por engano", administrador: false, permissoes: [], pessoas: 0 };
+    vi.mocked(api.perfis).mockResolvedValue([ADMIN, vazio, COMERCIAL]);
+    vi.mocked(api.excluirPerfil).mockResolvedValue(undefined);
+    render(<PerfisEAcesso />);
+    const x = await screen.findByRole("button", { name: "Excluir o perfil Criado por engano" });
+    expect(screen.queryByRole("button", { name: "Excluir o perfil Administrador" })).toBeNull();
+    await userEvent.click(x);
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("group", { name: "Confirmar exclusão do perfil" })).toBeNull();
+    expect(api.excluirPerfil).not.toHaveBeenCalled();
+    await userEvent.click(x);
+    await userEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    expect(api.excluirPerfil).toHaveBeenCalledWith(3);
+    expect(await screen.findByRole("status")).toHaveTextContent("Perfil Criado por engano excluído.");
+    expect(screen.queryByRole("tab", { name: /Criado por engano/ })).toBeNull();
+    // Estava aberto: a tela passa para outro perfil.
+    expect(screen.getByRole("table", { name: "Permissões do perfil Comercial" })).toBeInTheDocument();
+  });
+
+  it("perfil com gente não se exclui: a tela diz de quem trocar o perfil, mesmo sem acesso", async () => {
+    vi.mocked(api.perfis).mockResolvedValue([ADMIN, { ...COMERCIAL, pessoas: 0 }]);
+    vi.mocked(api.usuarios).mockResolvedValue([PESSOAS[0], { ...PESSOAS[1], ativo: false }]);
+    render(<PerfisEAcesso />);
+    await userEvent.click(await screen.findByRole("button", { name: "Excluir o perfil Comercial" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Troque antes o perfil de: karine@grupocriterio.com.br.");
+    expect(screen.queryByRole("group", { name: "Confirmar exclusão do perfil" })).toBeNull();
+    expect(api.excluirPerfil).not.toHaveBeenCalled();
   });
 
   it("mostra situação com texto e quem liberou, e tirar acesso pede ao servidor", async () => {

@@ -465,6 +465,7 @@ export const api = {
     pedir<PerfilDeAcesso>("/api/acesso/perfis", { method: "POST", body: JSON.stringify({ nome, permissoes }) }),
   mudarPerfil: (id: number, mudanca: { nome?: string; permissoes?: string[] }) =>
     pedir<PerfilDeAcesso>(`/api/acesso/perfis/${id}`, { method: "PATCH", body: JSON.stringify(mudanca) }),
+  excluirPerfil: (id: number) => pedir<void>(`/api/acesso/perfis/${id}`, { method: "DELETE" }),
   usuarios: () => pedir<UsuarioDoCrm[]>("/api/acesso/usuarios"),
   /** `senha`: a provisória, obrigatória no modo senha; no modo Microsoft não vai. */
   liberarUsuario: (email: string, perfilId: number, senha?: string) =>

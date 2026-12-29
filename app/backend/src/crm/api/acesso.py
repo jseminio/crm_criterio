@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from crm.acesso.auditoria import usuario_atual
@@ -294,6 +295,25 @@ def roteador_do_acesso(
             p.permissoes = _validas(corpo.permissoes)
         sessao.commit()
         return _resposta_do_perfil(sessao, p)
+
+    @r.delete("/api/acesso/perfis/{perfil_id}", status_code=204)
+    def excluir_perfil(perfil_id: int, sessao: Session = Depends(obter_sessao, scope="function")) -> None:
+        """Exclui um perfil que ninguém usa (pedido de Karine, 29/12/2026). Conta também quem está sem acesso: a pessoa
+        continua na lista e pode ser reativada. Quem excluiu fica no Histórico de alterações."""
+        p = sessao.get(Perfil, perfil_id)
+        if p is None:
+            raise HTTPException(404, "perfil não encontrado")
+        if p.administrador:
+            raise HTTPException(422, "o Administrador não pode ser excluído")
+        em_uso = f"o perfil {p.nome} ainda tem gente: troque o perfil dessas pessoas antes de excluir"
+        if sessao.scalar(sa.select(sa.func.count()).where(Usuario.perfil_id == p.id)):
+            raise HTTPException(422, em_uso)
+        sessao.delete(p)
+        try:
+            sessao.commit()
+        except IntegrityError:  # alguém entrou no perfil entre a conferência e a exclusão
+            sessao.rollback()
+            raise HTTPException(422, em_uso) from None
 
     @r.get("/api/acesso/usuarios", response_model=list[UsuarioResposta])
     def usuarios(sessao: Session = Depends(obter_sessao, scope="function")) -> list[UsuarioResposta]:

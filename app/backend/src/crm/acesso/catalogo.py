@@ -109,6 +109,7 @@ ROTAS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("GET", r"/api/sucesso/grupos/\d+/granola", ("sucesso.editar",)),
     ("POST", r"/api/sucesso/grupos/\d+/granola/\d+/descartar", ("sucesso.editar",)),
     ("GET|POST|PATCH", r"/api/acesso/(perfis|usuarios)(/\d+)?", ("configuracoes.perfis",)),
+    ("DELETE", r"/api/acesso/perfis/\d+", ("configuracoes.perfis",)),
     ("POST", r"/api/acesso/usuarios/\d+/senha", ("configuracoes.perfis",)),  # redefinir a senha de alguém
     ("POST", r"/api/acesso/senha", _TODOS),  # trocar a própria senha
     ("GET", r"/api/historico", _TODOS),  # a rota confere: geral pede configuracoes.historico

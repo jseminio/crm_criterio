@@ -977,6 +977,10 @@
 .perfis-chip { font: inherit; font-size: 13px; padding: var(--e1) var(--e3); border: 1px solid var(--borda); border-radius: 999px; background: var(--surface-card); color: var(--texto-medio); cursor: pointer; }
 .perfis-chip[aria-selected="true"] { border: 2px solid var(--azul-noturno); color: var(--texto-forte); font-weight: 600; background: var(--andamento-suave); }
 .perfis-chip:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+.perfis-item { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+.perfis-excluir { font: inherit; font-size: 16px; line-height: 1; width: 28px; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--texto-medio); cursor: pointer; }
+.perfis-excluir:hover:not(:disabled) { background: var(--perda-suave); color: var(--perda); }
+.perfis-excluir:focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 .perfis-novo { display: flex; flex-wrap: wrap; gap: var(--e2); align-items: center; margin: var(--e2) 0 var(--e3); }
 .perfis-novo .entrada { flex: 1 1 260px; max-width: 360px; }
 .perfis-tabela td, .perfis-tabela th { vertical-align: top; }

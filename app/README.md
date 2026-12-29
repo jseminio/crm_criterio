@@ -1483,6 +1483,9 @@ SDR - Abordagens e conhecimento · Configurações**.
   quem vê Configurações). Por isso o perfil Comercial passa a ver o menu Configurações, só com
   Grupos, Conferência e Serviços pedidos. A fileira de abas usa a largura toda; os formulários,
   até 960px; Grupos e Conferência, a largura toda.
+  **Excluir perfil** (pedido de Karine, 29/12/2026): em Perfis e acesso, o × ao lado do perfil exclui, com confirmação.
+  O Administrador não tem ×, e perfil com alguém nele, mesmo sem acesso, não sai: troque antes o perfil da pessoa. Quem
+  excluiu fica no Histórico de alterações.
 - **SDR - Abordagens e conhecimento** junta, em abas, **Abordagens** (o agente SDR de prospecção) e
   **SDR da IA** (a qualificação de leads) e, desde 03/10/2026, **Base de conhecimento** (ver a seção
   de 03/10/2026, acima).

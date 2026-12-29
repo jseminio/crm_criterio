@@ -172,3 +172,28 @@ def test_sem_configuracao_segue_sem_login_e_sem_historico(engine, base):
         assert c.patch(f"/api/oportunidades/{base['oportunidade']}", json={"nome": "Sem login"}).status_code == 200
     with Session(engine) as s:
         assert s.scalar(sa.select(sa.func.count()).select_from(RegistroDeAlteracao)) == 0
+
+
+def test_exclui_perfil_sem_ninguem_e_deixa_no_historico(cliente, engine, base):
+    novo = cliente.post("/api/acesso/perfis", headers=ADMIN, json={"nome": "Criado por engano"}).json()["id"]
+    assert cliente.delete(f"/api/acesso/perfis/{novo}", headers=KARINE).status_code == 403
+    assert cliente.delete(f"/api/acesso/perfis/{novo}", headers=ADMIN).status_code == 204
+    nomes = [p["nome"] for p in cliente.get("/api/acesso/perfis", headers=ADMIN).json()]
+    assert nomes == ["Administrador", "Comercial"]
+    assert cliente.delete(f"/api/acesso/perfis/{novo}", headers=ADMIN).status_code == 404
+    with Session(engine) as s:
+        r = s.scalar(sa.select(RegistroDeAlteracao).where(RegistroDeAlteracao.tabela == "perfil", RegistroDeAlteracao.acao == "excluiu"))
+        assert r.registro_id == novo and r.usuario_nome == "Eduardo Luiz"
+
+
+def test_nao_exclui_o_administrador_nem_perfil_com_gente_mesmo_sem_acesso(cliente, engine, base):
+    with Session(engine) as s:
+        admin = s.scalar(sa.select(Perfil.id).where(Perfil.administrador.is_(True)))
+        karine = s.scalar(sa.select(Usuario).where(Usuario.perfil_id == base["comercial"]))
+        for ativo in (True, False):
+            karine.ativo = ativo
+            s.commit()
+            r = cliente.delete(f"/api/acesso/perfis/{base['comercial']}", headers=ADMIN)
+            assert r.status_code == 422 and "troque o perfil" in r.json()["detail"]
+    assert cliente.delete(f"/api/acesso/perfis/{admin}", headers=ADMIN).status_code == 422
+    assert len(cliente.get("/api/acesso/perfis", headers=ADMIN).json()) == 2
